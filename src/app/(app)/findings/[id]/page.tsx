@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { FindingActions } from "@/components/findings/FindingActions";
 import { FindingPriorityBadge, FindingStatusBadge } from "@/components/findings/FindingBadges";
 import { SourcePreview } from "@/components/findings/SaveFindingButton";
@@ -57,21 +56,6 @@ async function Detail({ params }: { params: PageProps<"/findings/[id]">["params"
 
   return (
     <>
-      <nav aria-label="Breadcrumb" className="text-caption text-ink-muted">
-        <ol className="flex flex-wrap items-center gap-1">
-          <li>
-            <Link href="/findings" className="text-primary underline underline-offset-2">
-              Temuan
-            </Link>
-          </li>
-          <li aria-hidden>
-            <ChevronRight className="size-3.5" />
-          </li>
-          <li aria-current="page" className="break-words">
-            {finding.title}
-          </li>
-        </ol>
-      </nav>
       <header className="flex flex-col gap-2">
         <h1 className="text-[24px] leading-[32px] font-semibold break-words sm:text-page-title">{finding.title}</h1>
         <div className="flex flex-wrap items-center gap-2">

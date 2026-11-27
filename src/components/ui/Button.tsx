@@ -6,24 +6,25 @@ import { cn } from "@/lib/cn";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type ButtonSize = "default" | "compact";
 
+// DESIGN.md: label kapital kecil berjarak longgar, sudut tajam, hover = inversi.
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-button px-4 font-medium whitespace-nowrap " +
+  "inline-flex items-center justify-center gap-2 rounded-button px-4 text-caption font-bold tracking-[0.14em] uppercase whitespace-nowrap " +
   "transition-colors duration-150 aria-busy:cursor-progress aria-busy:opacity-85 " +
   // Disabled (bukan loading) memakai gaya netral agar teks tetap terbaca, bukan hijau pudar.
   "disabled:not-aria-busy:cursor-not-allowed disabled:not-aria-busy:border disabled:not-aria-busy:border-border " +
   "disabled:not-aria-busy:bg-neutral-bg disabled:not-aria-busy:text-ink-muted";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-primary bg-linear-to-b from-[#1d7a43] to-primary text-inverse shadow-[0_6px_16px_-6px_rgba(22,101,52,0.55),inset_0_1px_0_rgba(255,255,255,0.18)] hover:from-primary hover:to-primary-hover",
-  secondary: "border border-border-control bg-white/70 text-ink backdrop-blur-sm hover:bg-white",
+  primary: "border border-primary bg-primary text-inverse hover:bg-primary-hover",
+  secondary: "border border-border-control bg-canvas/60 text-ink hover:bg-primary hover:text-inverse",
   ghost: "text-primary hover:bg-primary-soft",
   destructive: "bg-error text-inverse hover:brightness-95",
 };
 
 const sizes: Record<ButtonSize, string> = {
-  default: "h-11 text-body",
+  default: "h-11",
   // Compact hanya untuk desktop (DS §7.1); hit area tetap dijaga oleh padding.
-  compact: "h-9 text-body",
+  compact: "h-9",
 };
 
 export function buttonClasses(variant: ButtonVariant = "primary", size: ButtonSize = "default") {
@@ -100,8 +101,8 @@ export function IconButton({ label, icon, className, type = "button", ...rest }:
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-11 shrink-0 items-center justify-center rounded-button border border-white/70 bg-white/70 text-ink backdrop-blur-sm",
-        "transition-colors duration-150 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-55",
+        "inline-flex size-11 shrink-0 items-center justify-center rounded-button border border-border-control bg-canvas/60 text-ink",
+        "transition-colors duration-150 hover:bg-primary hover:text-inverse disabled:cursor-not-allowed disabled:opacity-55",
         className,
       )}
       {...rest}

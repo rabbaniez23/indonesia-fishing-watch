@@ -29,6 +29,20 @@ Halaman tidak diisi data rekaan.
 
 ## Menjalankan
 
+### Opsi A: Menggunakan Docker (Direkomendasikan)
+
+Lihat panduan lengkap di **[DOCKER.md](DOCKER.md)**.
+
+```bash
+cp .env.example .env.local       # lengkapi konfigurasi
+docker-compose up -d --build     # jalankan server web dan background worker
+```
+Akses langsung di `http://localhost:3000`.
+
+---
+
+### Opsi B: Menjalankan Secara Lokal (Node.js)
+
 ```bash
 npm install
 cp .env.example .env.local   # isi ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD

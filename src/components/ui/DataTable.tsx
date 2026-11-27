@@ -34,7 +34,7 @@ export function DataTable<Row>({
     <div className={cn("min-w-0", className)}>
       {/* Scroll horizontal hanya di dalam container; dapat difokuskan keyboard. */}
       {/* `relative`: elemen absolut (mis. teks sr-only) ikut terpotong kontainer scroll, tidak melebarkan halaman. */}
-      <div className="relative overflow-x-auto rounded-button border border-white/70 shadow-[0_0_0_1px_var(--glass-edge)]" tabIndex={0} role="region" aria-label={caption}>
+      <div className="relative overflow-x-auto rounded-button border border-border" tabIndex={0} role="region" aria-label={caption}>
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
           <thead className="bg-primary-soft/70">
@@ -50,7 +50,7 @@ export function DataTable<Row>({
               ))}
             </tr>
           </thead>
-          <tbody className="bg-white/55">
+          <tbody className="bg-canvas/60">
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="px-4 py-6 text-center text-ink-muted">
@@ -59,7 +59,7 @@ export function DataTable<Row>({
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={rowKey(row)} className="border-t border-border/70 transition-colors hover:bg-white/70">
+                <tr key={rowKey(row)} className="border-t border-border/70 transition-colors hover:bg-surface-subtle">
                   {columns.map((col) => (
                     <td
                       key={col.key}

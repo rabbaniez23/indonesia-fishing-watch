@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { validateSession, type SafeUser } from "./service";
 
 export const SESSION_COOKIE = "ifw_session";
@@ -12,6 +13,8 @@ export const SESSION_COOKIE = "ifw_session";
  */
 export const getCurrentUser = cache(async (): Promise<SafeUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  // validateSession memakai `new Date()`; tandai eksplisit sebagai per-request agar tidak ikut prerender.
+  await connection();
   return validateSession(token);
 });
 

@@ -2,15 +2,56 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit";
-import { acceptInvite, authenticate, AuthError, createSession, LOCKOUT_WINDOW_MS, revokeSession, validateSession } from "./service";
-import { clearSessionCookie, safeNextPath, SESSION_COOKIE, setSessionCookie } from "./session";
+import {
+  acceptInvite,
+  authenticate,
+  AuthError,
+  changeUserPassword,
+  createSession,
+  createUser,
+  LOCKOUT_WINDOW_MS,
+  revokeSession,
+  updateProfileName,
+  validateSession,
+} from "./service";
+import { clearSessionCookie, requireUser, safeNextPath, SESSION_COOKIE, setSessionCookie } from "./session";
 
 export type FormState = { error: string | null };
+export type ProfileFormState = { error?: string | null; success?: string | null };
 
 function field(formData: FormData, name: string, max = 512): string {
   const value = formData.get(name);
   return typeof value === "string" ? value.slice(0, max) : "";
+}
+
+export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const firstName = field(formData, "firstName", 60).trim();
+  const lastName = field(formData, "lastName", 60).trim();
+  const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const name = fullName || field(formData, "name", 120).trim();
+  const email = field(formData, "email", 254);
+  const password = field(formData, "password", 256);
+  const next = safeNextPath(formData.get("next"));
+
+  try {
+    const user = await createUser({
+      name: name || "Pengguna Baru",
+      email,
+      password,
+      role: "user",
+    });
+    const session = createSession(user.id);
+    await setSessionCookie(session.token, session.expiresAt);
+    recordAudit({ actorId: user.id, action: "session.login", entityType: "user", entityId: user.id });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: error.message };
+    }
+    return { error: "Terjadi kesalahan saat pendaftaran. Silakan periksa data Anda." };
+  }
+  redirect(next);
 }
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -59,4 +100,41 @@ export async function acceptInviteAction(token: string, _prev: FormState, formDa
     throw error;
   }
   redirect("/overview");
+}
+
+export async function updateProfileAction(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
+  const user = await requireUser();
+  const name = field(formData, "name", 120).trim();
+  if (!name) return { error: "Nama wajib diisi." };
+
+  try {
+    updateProfileName(user.id, name);
+    revalidatePath("/profile");
+    return { error: null, success: "Nama profil berhasil diperbarui." };
+  } catch (error) {
+    if (error instanceof AuthError) return { error: error.message };
+    return { error: "Gagal memperbarui nama profil." };
+  }
+}
+
+export async function changePasswordAction(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
+  const user = await requireUser();
+  const currentPassword = field(formData, "currentPassword", 256);
+  const newPassword = field(formData, "newPassword", 256);
+  const confirmPassword = field(formData, "confirmPassword", 256);
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    return { error: "Semua kolom kata sandi wajib diisi." };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "Konfirmasi kata sandi baru tidak cocok." };
+  }
+
+  try {
+    await changeUserPassword(user.id, currentPassword, newPassword);
+    return { error: null, success: "Kata sandi berhasil diperbarui." };
+  } catch (error) {
+    if (error instanceof AuthError) return { error: error.message };
+    return { error: "Gagal mengubah kata sandi." };
+  }
 }

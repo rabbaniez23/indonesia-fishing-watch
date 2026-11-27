@@ -9,7 +9,7 @@ const MEMBERS: Member[] = [
   { name: "Prof. Lala Septem Riza", role: "Pembimbing utama", initials: "LR", photo: "/team/prof-lala.jpg" },
   { name: "Pak Raffi", role: "Pembimbing teknis", initials: "RF" },
   { name: "Naufal Rizki Rabbani", role: "Web developer", initials: "NR" },
-  { name: "Harry Supriadi", role: "Web developer", initials: "HS" },
+  { name: "Harri Supriadi", role: "Web developer", initials: "HS", photo: "/team/harri-supriadi.png" },
   { name: "Shakila Aulia", role: "Validasi data", initials: "SA" },
   { name: "Nurul", role: "Validasi data", initials: "NU" },
 ];

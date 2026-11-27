@@ -281,7 +281,7 @@ function portColumns(period: Page["period"]): Column<NormalizedEvent>[] {
     ...timeColumns(period),
     {
       key: "conf",
-      header: "Confidence",
+      header: "Tingkat keyakinan",
       align: "right",
       cell: (e) => e.portVisit?.confidence ?? "—",
     },

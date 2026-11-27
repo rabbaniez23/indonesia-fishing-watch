@@ -256,13 +256,14 @@ export const INSIGHT_TABS = [
 export type InsightTab = (typeof INSIGHT_TABS)[number];
 
 export const INSIGHT_TAB_LABELS: Record<InsightTab, string> = {
-  semua: "Semua Bagian Analisis",
-  tren: "Naik-Turun (Tren)",
-  kapal: "Kapal & Alat Tangkap",
-  hotspot: "Lokasi Teramai (Hotspot)",
-  wpp: "Peringkat Antar-WPP",
-  kejadian: "Kejadian di Laut",
-  perbandingan: "Perbandingan",
+  // Mengikuti nama tab di halaman Statistik aktivitas (tab › pilihan).
+  semua: "Semua bagian",
+  tren: "Naik-turun",
+  hotspot: "Lokasi teramai",
+  kapal: "Kapal › Armada & alat tangkap",
+  kejadian: "Kapal › Kejadian di laut",
+  perbandingan: "Bandingkan › Periode atau wilayah lain",
+  wpp: "Bandingkan › Semua WPP",
 };
 
 export type AnalysisInsight = {

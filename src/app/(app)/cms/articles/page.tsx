@@ -16,7 +16,7 @@ export default function CmsArticlesPage() {
     <PageContainer>
       <PageHeader
         title="Artikel"
-        description="Tulis panduan, metodologi, dan catatan riset. Artikel yang diterbitkan muncul di Dokumentasi · Panduan untuk semua pengguna."
+        description="Tulis panduan, metodologi, dan catatan riset. Artikel yang diterbitkan muncul di menu Panduan untuk semua pengguna."
       />
       <Suspense fallback={<StateView state="loading" title="Memuat daftar tulisan…" />}>
         <Content />

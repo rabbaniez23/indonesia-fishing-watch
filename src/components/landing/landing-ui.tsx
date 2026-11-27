@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import type { SafeUser } from "@/lib/auth/service";
 import { Reveal, RevealRule, RevealTitle } from "./landing-motion";
 
+export { UpiMark } from "@/components/brand/BrandMarks";
+
 /** Konten mepet ke tepi layar dengan jarak yang sama di semua bagian landing. */
 export const WRAP = "w-full px-5 sm:px-8 lg:px-12";
 /** Teks kapital kecil berjarak longgar, gaya utama landing. */
@@ -48,26 +50,34 @@ export function SectionPhoto({ src, opacity = "opacity-50" }: { src: string; opa
   );
 }
 
-export function UpiMark({ size = 56, showName = true }: { size?: number; showName?: boolean }) {
-  return (
-    <span className="flex items-center gap-3">
-      {/* Bagian bawah logo berwarna hitam, jadi diberi cincin putih agar tidak hilang di latar gelap. */}
-      <span className="inline-flex shrink-0 rounded-full bg-white p-0.5">
-        <Image src="/landing/logo-upi.png" alt="Logo Universitas Pendidikan Indonesia" width={size} height={size} unoptimized />
-      </span>
-      {showName && <span className="max-w-[14ch] text-left text-xs leading-tight font-bold tracking-[0.1em] uppercase">Universitas Pendidikan Indonesia</span>}
-    </span>
-  );
-}
-
 export function AccessLink({ user, compact = false }: { user: SafeUser | null; compact?: boolean }) {
+  if (user) {
+    return (
+      <Link
+        href="/overview"
+        className={`inline-flex items-center gap-2 border border-white/60 text-white transition-colors hover:bg-white hover:text-black ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
+      >
+        Buka platform
+        <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+      </Link>
+    );
+  }
+
   return (
-    <Link
-      href={user ? "/overview" : "/login"}
-      className={`inline-flex items-center gap-2 border border-white/60 text-white transition-colors hover:bg-white hover:text-black ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
-    >
-      {user ? "Buka platform" : "Masuk"}
-      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
-    </Link>
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      <Link
+        href="/login"
+        className={`inline-flex items-center gap-2 border border-white/60 text-white transition-colors hover:bg-white hover:text-black ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
+      >
+        Masuk
+      </Link>
+      <Link
+        href="/register"
+        className={`inline-flex items-center gap-2 border border-[#44803F] bg-[#44803F] text-white transition-colors hover:bg-[#386c34] ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
+      >
+        Daftar
+        <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+      </Link>
+    </div>
   );
 }

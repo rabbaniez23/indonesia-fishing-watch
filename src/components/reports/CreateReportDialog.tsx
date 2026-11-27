@@ -16,7 +16,7 @@ type Props = {
   defaults: { regionId: string; from: string; to: string };
   maxDate: string;
   /** Prefill dari URL (mis. tombol "Ekspor kejadian" di profil kapal). */
-  initial?: { type?: ReportType; vesselId?: string; from?: string; to?: string; open?: boolean };
+  initial?: { type?: ReportType; regionId?: string; vesselId?: string; from?: string; to?: string; open?: boolean };
 };
 
 const KINDS = [
@@ -110,7 +110,7 @@ export function CreateReportDialog({ canCreate, regions, defaults, maxDate, init
               </option>
             ))}
           </SelectField>
-          <SelectField label="Wilayah" name="regionId" defaultValue={defaults.regionId}>
+          <SelectField label="Wilayah" name="regionId" defaultValue={initial?.regionId ?? defaults.regionId}>
             {regions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}

@@ -1,5 +1,7 @@
 # Design System — Platform Pemantauan Maritim Indonesia
 
+> **Tidak berlaku lagi untuk tampilan.** Acuan desain visual seluruh halaman sekarang [DESIGN.md](DESIGN.md). Bagian non-visual (states, microcopy, aksesibilitas, batas data) masih berlaku sampai dipindahkan.
+
 Versi: 1.0 · Tanggal: 13 Oktober 2026 · Tema: light, hijau–putih.
 
 Nama: **Indonesia Fishing Watch** (sebelumnya “Pantau Laut”), mengikuti PRD. Dokumen pasangan: [PRD](PRD_Pemantauan_Maritim_Indonesia.md).

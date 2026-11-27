@@ -42,13 +42,13 @@ export function DetailDrawer({ open, onClose, title, subtitle, children, actions
       aria-labelledby={titleId}
       className={cn(
         "glass-strong fixed inset-x-0 bottom-0 z-40 flex h-[55dvh] flex-col rounded-t-card border",
-        "md:absolute md:inset-x-auto md:top-0 md:right-0 md:bottom-0 md:h-auto md:w-full md:max-w-[360px] md:rounded-none md:border-y-0 md:border-r-0",
+        "md:absolute md:inset-x-auto md:top-0 md:right-0 md:bottom-0 md:h-auto md:w-full md:max-w-(--drawer-width) md:rounded-none md:border-y-0 md:border-r-0",
         className,
       )}
     >
       <div className="flex items-start justify-between gap-3 border-b border-border p-4">
         <div className="min-w-0">
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-section-title font-semibold outline-none">
+          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-section-title font-bold tracking-wide uppercase outline-none">
             {title}
           </h2>
           {subtitle ? <div className="mt-1 text-caption text-ink-muted">{subtitle}</div> : null}
@@ -62,7 +62,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, children, actions
           <X className="size-5" aria-hidden />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
       {actions ? <div className="flex flex-wrap gap-2 border-t border-border p-4">{actions}</div> : null}
     </aside>
   );

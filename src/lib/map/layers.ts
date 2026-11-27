@@ -1,16 +1,16 @@
 /**
  * Definisi layer kuantitatif peta (FR-03, DS §3.3, §8). Aman diimpor dari client component.
  *
- * Ramp 5 kelas dibangun di OKLCH (hue tetap, L 0,70→0,36; SAR 0,72→0,40) dan lolos validator palet
- * ordinal terhadap warna laut basemap #EEF4F1: monoton, jarak antar-kelas cukup, ujung terang ≥ 2:1.
- * Ramp fishing DS (#EDF6EE…) tidak dipakai di peta karena kelas terangnya 1,10:1 terhadap permukaan
- * sehingga sel bernilai rendah tidak terlihat.
- *
- * `rampDark` dipakai pada basemap gelap (titik bercahaya): arah dibalik — makin ramai makin terang.
- * Lolos validator ordinal terhadap laut gelap #121416 (monoton, satu hue, ujung redup ≥ 2:1).
+ * Warna ramp tidak ditulis di sini: `ramp`/`rampDark` berisi rujukan CSS variable `--ramp-map-*` dari
+ * `src/app/globals.css` (beserta catatan validasi paletnya). Dipakai langsung di `style` DOM; MapLibre
+ * menerjemahkannya lewat `resolveRamp()` di `src/components/map/map-tokens.ts`.
  */
 
 export type MapLayerKey = "fishingEffort" | "presence" | "sar";
+
+type Ramp5 = [string, string, string, string, string];
+/** `ramp("fishing")` → ["var(--ramp-map-fishing-1)", …, "var(--ramp-map-fishing-5)"]. */
+const ramp = (name: string): Ramp5 => [1, 2, 3, 4, 5].map((i) => `var(--ramp-map-${name}-${i})`) as Ramp5;
 
 export type MapLayerDef = {
   key: MapLayerKey;
@@ -19,8 +19,8 @@ export type MapLayerDef = {
   metricLabel: string;
   unit: string;
   format: "hours" | "count";
-  ramp: [string, string, string, string, string];
-  rampDark: [string, string, string, string, string];
+  ramp: Ramp5;
+  rampDark: Ramp5;
   caveat: string;
 };
 
@@ -31,8 +31,8 @@ export const MAP_LAYERS: Record<MapLayerKey, MapLayerDef> = {
     metricLabel: "Aktivitas penangkapan ikan",
     unit: "jam",
     format: "hours",
-    ramp: ["#63B376", "#48995D", "#2C7F44", "#06652D", "#004D15"],
-    rampDark: ["#4D6B1A", "#6E9A1A", "#94C31D", "#BDE51F", "#E6FF4D"],
+    ramp: ramp("fishing"),
+    rampDark: ramp("fishing-dark"),
     caveat: "Perkiraan jam menangkap ikan dari pola gerak AIS — bukan jumlah ikan yang ditangkap.",
   },
   presence: {
@@ -41,8 +41,8 @@ export const MAP_LAYERS: Record<MapLayerKey, MapLayerDef> = {
     metricLabel: "Kehadiran kapal",
     unit: "jam",
     format: "hours",
-    ramp: ["#49B3A3", "#279889", "#007E70", "#006558", "#004D41"],
-    rampDark: ["#155E75", "#0E7490", "#0891B2", "#22D3EE", "#A5F3FC"],
+    ramp: ramp("presence"),
+    rampDark: ramp("presence-dark"),
     caveat: "Total jam kapal ber-AIS berada di kotak ini — bukan jumlah kapal, bukan posisi tepat.",
   },
   sar: {
@@ -51,8 +51,8 @@ export const MAP_LAYERS: Record<MapLayerKey, MapLayerDef> = {
     metricLabel: "Deteksi radar satelit",
     unit: "deteksi",
     format: "count",
-    ramp: ["#D8953D", "#BE7C1C", "#A46400", "#8A4C00", "#723500"],
-    rampDark: ["#7A4210", "#A3580C", "#CC7008", "#F08A12", "#FFB347"],
+    ramp: ramp("sar"),
+    rampDark: ramp("sar-dark"),
     caveat: "Kapal yang terlihat di citra radar, termasuk yang AIS-nya mati. Satu kapal bisa terhitung lebih dari sekali.",
   },
 };

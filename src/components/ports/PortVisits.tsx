@@ -105,7 +105,7 @@ export function PortVisits({ portId, filter }: { portId: string; filter: { regio
             ),
           },
           { key: "dur", header: "Durasi", align: "right", cell: (e) => formatDuration(e.durationHours) },
-          { key: "conf", header: "Confidence", align: "right", cell: (e) => e.portVisit?.confidence ?? "—" },
+          { key: "conf", header: "Tingkat keyakinan", align: "right", cell: (e) => e.portVisit?.confidence ?? "—" },
           {
             key: "dock",
             header: "Di dermaga",

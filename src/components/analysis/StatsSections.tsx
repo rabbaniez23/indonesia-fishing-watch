@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { BarChart, type BarDatum } from "@/components/charts/BarChart";
-import { ProvenanceDetails } from "@/components/analysis/ProvenanceDetails";
 import { Banner } from "@/components/ui/Banner";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
@@ -276,9 +275,6 @@ export function FleetSection({ metric, part, filter }: { metric: MapLayerKey; pa
             { key: "s", header: "Porsi", align: "right", cell: (v) => pct(p.total > 0 ? v.value / p.total : null) },
           ]}
         />
-        <div className="mt-3">
-          <ProvenanceDetails provenance={r.provenance} summary="Sumber data" />
-        </div>
       </Card>
     </>
   );

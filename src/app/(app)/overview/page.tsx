@@ -1,40 +1,42 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { ReportLoader } from "@/components/analysis/ReportLoader";
-import { ProvenanceDetails } from "@/components/analysis/ProvenanceDetails";
 import { TrendChart, type TrendSeries } from "@/components/charts/TrendChart";
-import { FilterBar } from "@/components/filters/FilterBar";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Badge } from "@/components/ui/Badge";
-import { InfoTip } from "@/components/ui/InfoTip";
 import { QuickStart } from "@/components/layout/QuickStart";
-import { RegionNotice } from "@/components/layout/RegionNotice";
+import { DownloadDataLinks } from "@/components/reports/DownloadDataLinks";
+import { regionNote } from "@/components/layout/RegionNotice";
 import { GLOSSARY, METRIC_COPY, VESSEL_COUNT_COPY } from "@/lib/copy";
-import { Banner } from "@/components/ui/Banner";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { DataNotes } from "@/components/ui/DataNotes";
 import { DataTable } from "@/components/ui/DataTable";
 import { MetricCard, type MetricComparison } from "@/components/ui/MetricCard";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSources } from "@/components/ui/PageSources";
 import { StateView } from "@/components/ui/StateView";
+import { Text } from "@/components/ui/Text";
+import { TextLink } from "@/components/ui/TextLink";
 import type { Cell, DailyResult } from "@/lib/analysis/aggregate";
 import { buildOverview, kpiChange, KPI_DATASETS, type KpiDataset, type Part } from "@/lib/analysis/overview";
-import { addDays, defaultFilter, overlapsRecentDelay, parseFilter, todayUtc, type PeriodFilter } from "@/lib/analysis/period";
+import { overlapsRecentDelay, parseFilter, type PeriodFilter } from "@/lib/analysis/period";
 import { requireUser } from "@/lib/auth/session";
 import { FindingPriorityBadge, FindingStatusBadge } from "@/components/findings/FindingBadges";
 import { listFindings } from "@/lib/findings/service";
-import { formatCount, formatDateRangeUTC, formatDateTimeUTC, formatHours, formatLatLon } from "@/lib/format";
+import { formatCount, formatDateRangeUTC, formatDateTimeUTC, formatHours } from "@/lib/format";
+import { resolveMarineArea } from "@/lib/geo/marine-areas";
 import { listRegions } from "@/lib/regions";
 
 export const metadata: Metadata = { title: "Ringkasan" };
 
+/**
+ * Ringkasan mengikuti anatomi halaman (DESIGN.md): judul → titik mulai → catatan data → angka utama → grafik → tabel → sumber.
+ * Wilayah & periode diatur lewat filter global di topbar, bukan di halaman.
+ */
 export default function OverviewPage({ searchParams }: PageProps<"/overview">) {
   return (
     <PageContainer>
-      <PageHeader
-        title="Ringkasan"
-        description="Gambaran singkat aktivitas kapal di perairan Indonesia. Ubah wilayah atau tanggal di bawah, lalu tekan Terapkan."
-      />
+      <PageHeader title="Ringkasan" description="Gambaran aktivitas kapal di wilayah dan periode yang dipilih." />
       <Suspense fallback={<StateView state="loading" title="Memuat ringkasan…" />}>
         <OverviewContent searchParams={searchParams} />
       </Suspense>
@@ -48,13 +50,14 @@ const KPI_META: Record<KpiDataset, { label: string; unit: string; format: "hours
   sar: { label: METRIC_COPY.sar.name, unit: "deteksi", format: "count", color: "var(--color-data-sar)", helper: METRIC_COPY.sar.explain },
 };
 
-function mapHref(f: PeriodFilter, extra: Record<string, string> = {}) {
-  const params = new URLSearchParams({ region: f.regionId, from: f.from, to: f.to, ...extra });
-  return `/map?${params.toString()}`;
+function filterParams(f: PeriodFilter) {
+  return new URLSearchParams({ region: f.regionId, from: f.from, to: f.to });
 }
 
-function periodLabel(f: PeriodFilter) {
-  return `${formatDateRangeUTC(f.from, f.to)} · ${f.days} hari`;
+function mapHref(f: PeriodFilter, extra: Record<string, string> = {}) {
+  const params = filterParams(f);
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  return `/map?${params.toString()}`;
 }
 
 async function OverviewContent({ searchParams }: { searchParams: PageProps<"/overview">["searchParams"] }) {
@@ -73,37 +76,38 @@ async function OverviewContent({ searchParams }: { searchParams: PageProps<"/ove
   const overview = buildOverview(filter);
   if (!overview) return <StateView state="error">Wilayah terpilih tidak memiliki region GFW yang tervalidasi.</StateView>;
   const region = regions.find((r) => r.id === filter.regionId)!;
-  const defaults = defaultFilter(regions[0].id);
   const trendParam = typeof sp.trend === "string" ? sp.trend : "fishingEffort";
   const totalParts = KPI_DATASETS.length * 2 + 2;
 
   return (
     <>
-      <QuickStart query={new URLSearchParams({ region: filter.regionId, from: filter.from, to: filter.to }).toString()} />
+      {/* Di layar kecil filter topbar hanya ikon, jadi konteks ditulis di sini. */}
+      <Text size="caption" tone="muted" className="-mt-2 md:hidden">
+        Menampilkan <span className="font-bold text-ink">{region.name}</span> · {formatDateRangeUTC(filter.from, filter.to)}
+      </Text>
 
-      <FilterBar
-        regions={regions.map((r) => ({ id: r.id, name: r.name }))}
-        applied={{ regionId: filter.regionId, from: filter.from, to: filter.to }}
-        defaults={{ regionId: defaults.regionId, from: defaults.from, to: defaults.to }}
-        maxDate={addDays(todayUtc(), -1)}
+      <QuickStart params={filterParams(filter)} />
+
+      <DataNotes
+        notes={[
+          error ? { tone: "error", title: error } : null,
+          regionNote(region),
+          overlapsRecentDelay(filter)
+            ? {
+                tone: "warning",
+                title: "Data beberapa hari terakhir mungkin belum lengkap.",
+                body: "Data AIS biasanya baru tersedia sekitar 4 hari setelah kejadian, dan data radar sekitar 5 hari.",
+              }
+            : null,
+          { tone: "info", title: "Kelengkapan data belum diketahui.", body: `${GLOSSARY.completeness} ${GLOSSARY.utc}` },
+        ]}
       />
-
-      {error ? <Banner tone="warning" title={error} /> : null}
-
-      <AppliedContext regionName={region.name} filter={filter} previous={overview.previous} />
-      <RegionNotice region={region} />
-
-      {overlapsRecentDelay(filter) ? (
-        <Banner tone="warning" title="Data beberapa hari terakhir mungkin belum lengkap.">
-          Data AIS biasanya baru tersedia sekitar 4 hari setelah kejadian, dan data radar sekitar 5 hari.
-        </Banner>
-      ) : null}
 
       <ReportLoader pending={overview.pendingParams} failed={overview.failedParams} total={totalParts} />
 
       <section aria-labelledby="judul-kpi" className="flex flex-col gap-3">
         <h2 id="judul-kpi" className="sr-only">
-          Indikator utama
+          Angka utama
         </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-4">
           {KPI_DATASETS.map((dataset) => (
@@ -113,74 +117,55 @@ async function OverviewContent({ searchParams }: { searchParams: PageProps<"/ove
         </div>
       </section>
 
+      <Card className="min-w-0">
+        <CardHeader
+          title="Naik-turun aktivitas per hari"
+          description="Garis tegas = periode yang dipilih, garis putus-putus = periode sebelumnya."
+          info={`Kedua periode sama panjang (${filter.days} hari). Hari tanpa data tampil sebagai celah, bukan nol. ${GLOSSARY.utc}`}
+        />
+        <TrendChart
+          series={KPI_DATASETS.map((d) => trendSeries(d, overview.current[d], overview.prior[d], filter, overview.previous))}
+          initialKey={trendParam}
+          regionName={region.name}
+        />
+      </Card>
+
       <div className="grid grid-cols-1 items-start gap-4 md:gap-6 xl:grid-cols-12">
         <Card className="min-w-0 xl:col-span-7">
           <CardHeader
-            title="Naik-turun aktivitas per hari"
-            description="Garis tegas = periode yang dipilih, garis putus-putus = periode sebelumnya."
-            info={`Kedua periode sama panjang (${filter.days} hari). Hari tanpa data tampil sebagai celah, bukan nol. ${GLOSSARY.utc}`}
-          />
-          <TrendChart
-            series={KPI_DATASETS.map((d) => trendSeries(d, overview.current[d], overview.prior[d], filter, overview.previous))}
-            initialKey={trendParam}
-            regionName={region.name}
-          />
-        </Card>
-        <Card className="min-w-0 xl:col-span-5">
-          <CardHeader
-            title="Lokasi paling ramai penangkapan ikan"
+            title="Lokasi paling ramai"
             description="10 kotak peta dengan jam penangkapan ikan tertinggi."
             info={`${GLOSSARY.cell} Ini peringkat aktivitas yang terlihat, bukan peringkat risiko atau pelanggaran.`}
           />
           <HotspotTable part={overview.fishingCells} filter={filter} />
         </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:gap-6">
-        <Card>
+        <Card className="min-w-0 xl:col-span-5">
           <CardHeader
             title="Temuan terbaru"
             description="Catatan tim tentang aktivitas yang perlu ditindaklanjuti."
-            as="h2"
-            actions={
-              <Link href="/findings" className="font-medium text-primary underline underline-offset-2">
-                Semua temuan
-              </Link>
-            }
+            actions={<TextLink href="/findings">Semua temuan</TextLink>}
           />
           <RecentFindings />
         </Card>
       </div>
 
-      <p className="text-caption text-ink-muted">
+      <DownloadDataLinks filter={filter} types={["ringkasan_harian", "sel_grid"]} />
+
+      <PageSources
+        guideHref="/dokumentasi/sumber-data"
+        sources={[
+          ...KPI_DATASETS.map((d) => ({ label: KPI_META[d].label, provenance: overview.current[d].result?.provenance })),
+          { label: VESSEL_COUNT_COPY.name, provenance: overview.vessels.result?.provenance },
+          { label: "Lokasi paling ramai", provenance: overview.fishingCells.result?.provenance },
+        ]}
+      >
         Data dari{" "}
-        <a href="https://globalfishingwatch.org" target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
+        <a href="https://globalfishingwatch.org" target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
           Global Fishing Watch
         </a>
-        . {GLOSSARY.notViolation}{" "}
-        <Link href="/dokumentasi/sumber-data" className="font-medium text-primary underline underline-offset-2">
-          Cara membaca data ini
-        </Link>
-      </p>
+        . {GLOSSARY.notViolation}
+      </PageSources>
     </>
-  );
-}
-
-function AppliedContext({ regionName, filter, previous }: { regionName: string; filter: PeriodFilter; previous: PeriodFilter }) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-button bg-surface-subtle px-4 py-3">
-      <span className="text-ink-muted">Menampilkan</span>
-      <span className="font-semibold text-ink">{regionName}</span>
-      <span className="text-ink-muted">·</span>
-      <span className="font-semibold text-ink">{periodLabel(filter)}</span>
-      <span className="text-ink-muted">dibanding {formatDateRangeUTC(previous.from, previous.to)}</span>
-      <span className="inline-flex items-center">
-        <Badge tone="neutral">Kelengkapan belum diketahui</Badge>
-        <InfoTip label="Kelengkapan data">
-          {GLOSSARY.completeness} {GLOSSARY.utc}
-        </InfoTip>
-      </span>
-    </p>
   );
 }
 
@@ -234,12 +219,7 @@ function KpiCard({
           ? `Data belum bisa diambil (${current.error?.code ?? "galat"}). Kami tidak menampilkannya sebagai nol.`
           : "Tidak ada data untuk periode ini."
       }
-      footer={
-        <>
-          {statusBadge(current)}
-          {current.result ? <ProvenanceDetails provenance={current.result.provenance} summary="Sumber data" /> : null}
-        </>
-      }
+      footer={statusBadge(current)}
     />
   );
 }
@@ -259,12 +239,7 @@ function VesselKpi({ part, filter }: { part: Overview["vessels"]; filter: Period
           ? `Data belum bisa diambil (${part.error?.code ?? "galat"}).`
           : "Tidak ada data untuk periode ini."
       }
-      footer={
-        <>
-          {statusBadge(part)}
-          {part.result ? <ProvenanceDetails provenance={part.result.provenance} summary="Sumber data" /> : null}
-        </>
-      }
+      footer={statusBadge(part)}
     />
   );
 }
@@ -316,7 +291,19 @@ function HotspotTable({ part, filter }: { part: Overview["fishingCells"]; filter
         emptyText="Tidak ada aktivitas tercatat pada periode ini."
         columns={[
           { key: "rank", header: "#", align: "right", cell: (c) => c.rank },
-          { key: "cell", header: "Lokasi", cell: (c) => <span className="whitespace-nowrap">{formatLatLon(c.lat, c.lon)}</span> },
+          {
+            key: "cell",
+            header: "Daerah Perairan",
+            cell: (c) => {
+              const area = resolveMarineArea(c.lat, c.lon);
+              return (
+                <div className="flex flex-col py-0.5">
+                  <span className="font-medium text-ink">{area.name}</span>
+                  <span className="text-caption text-ink-muted">{area.wpp}</span>
+                </div>
+              );
+            },
+          },
           { key: "value", header: "Jam", align: "right", cell: (c) => formatHours(c.value) },
           {
             key: "flag",
@@ -334,23 +321,22 @@ function HotspotTable({ part, filter }: { part: Overview["fishingCells"]; filter
           {
             key: "map",
             header: "Peta",
-            cell: (c) => (
-              <Link
-                href={mapHref(filter, { layer: "fishingEffort", cell: `${c.lat},${c.lon}` })}
-                className="font-medium whitespace-nowrap text-primary underline underline-offset-2"
-              >
-                Lihat di peta
-                <span className="sr-only"> lokasi {formatLatLon(c.lat, c.lon)}</span>
-              </Link>
-            ),
+            cell: (c) => {
+              const area = resolveMarineArea(c.lat, c.lon);
+              return (
+                <TextLink href={mapHref(filter, { layer: "fishingEffort", cell: `${c.lat},${c.lon}` })} className="whitespace-nowrap">
+                  Lihat di peta
+                  <span className="sr-only"> lokasi {area.name}</span>
+                </TextLink>
+              );
+            },
           },
         ]}
       />
-      <p className="text-caption text-ink-muted">
+      <Text size="caption" tone="muted">
         Total {formatCount(part.result.payload.cellCount)} kotak peta memiliki aktivitas. Bendera = negara bendera kapal menurut AIS.
-      </p>
+      </Text>
       {statusBadge(part)}
-      <ProvenanceDetails provenance={part.result.provenance} summary="Sumber data" />
     </div>
   );
 }
@@ -368,9 +354,9 @@ function RecentFindings() {
     <ul className="flex flex-col divide-y divide-border">
       {findings.map((f) => (
         <li key={f.id} className="flex flex-col gap-1 py-3 first:pt-0">
-          <Link href={`/findings/${f.id}`} className="font-medium break-words text-primary underline underline-offset-2">
+          <TextLink href={`/findings/${f.id}`} className="break-words">
             {f.title}
-          </Link>
+          </TextLink>
           <div className="flex flex-wrap items-center gap-2">
             <FindingStatusBadge status={f.status} />
             <FindingPriorityBadge priority={f.priority} />

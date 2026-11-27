@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Roboto_Condensed } from "next/font/google";
 import "./globals.css";
 
-// Inter di-self-host oleh next/font saat build; browser tidak meminta ke Google.
-const inter = Inter({
-  variable: "--font-inter",
+// DESIGN.md §3: Roboto Condensed untuk seluruh aplikasi. Di-self-host oleh next/font saat build.
+const appFont = Roboto_Condensed({
+  variable: "--font-app",
   subsets: ["latin"],
+  weight: ["300", "400", "700"],
   display: "swap",
 });
 
@@ -19,12 +20,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#000000",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${inter.variable} antialiased`}>
+    <html lang="id" className={`${appFont.variable} antialiased`}>
       <body className="font-sans">{children}</body>
     </html>
   );

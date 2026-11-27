@@ -67,7 +67,7 @@ export function Tabs({ label, tabs, defaultTabId, onChange }: TabsProps) {
               onClick={() => select(index)}
               onKeyDown={(e) => onKeyDown(e, index)}
               className={cn(
-                "-mb-px h-11 shrink-0 border-b-2 px-3 text-body font-medium whitespace-nowrap transition-colors duration-150",
+                "-mb-px h-11 shrink-0 border-b-2 px-3 text-caption font-bold tracking-[0.14em] uppercase whitespace-nowrap transition-colors duration-150",
                 selected ? "border-primary text-primary" : "border-transparent text-ink-muted hover:text-ink",
               )}
             >

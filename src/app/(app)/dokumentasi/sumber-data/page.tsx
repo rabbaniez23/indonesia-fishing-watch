@@ -9,7 +9,7 @@ import { DataTable } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateView } from "@/components/ui/StateView";
 import { can } from "@/lib/auth/roles";
-import { requireUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getDataStatus, type DatasetStatus } from "@/lib/data-status";
 import { formatCount, formatDateTimeUTC } from "@/lib/format";
 
@@ -44,8 +44,8 @@ const FAMILY_LABEL: Record<DatasetStatus["family"], string> = {
 };
 
 async function DataStatusContent() {
-  const user = await requireUser();
-  const isAdmin = can(user.role, "dataset:manage");
+  const user = await getCurrentUser();
+  const isAdmin = Boolean(user && can(user.role, "dataset:manage"));
   const status = getDataStatus({ includeErrorDetail: isAdmin });
   const tested = status.datasets.filter((d) => d.accessStatus === "ok").length;
   const failing = status.datasets.filter((d) => d.accessStatus === "error");

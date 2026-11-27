@@ -54,7 +54,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     >
       <div className="flex items-start justify-between gap-4 border-b border-border p-6">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-section-title font-semibold">
+          <h2 id={titleId} className="text-section-title font-bold tracking-wide uppercase">
             {title}
           </h2>
           {description ? (

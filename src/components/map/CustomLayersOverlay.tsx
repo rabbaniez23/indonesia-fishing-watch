@@ -2,18 +2,22 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import type { Map as MapLibreMap, MapLayerMouseEvent, Popup } from "maplibre-gl";
-import { CircleDot, Layers, Pentagon, Spline } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { CircleDot, Pentagon, Spline } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { ChoiceCard } from "@/components/ui/ChoiceCard";
+import { Chip } from "@/components/ui/Chip";
+import { Section } from "@/components/ui/Section";
 import type { CustomMapLayer } from "@/lib/cms/types";
-
-type Theme = "dark" | "light";
+import { mapColor, type MapTheme } from "./map-tokens";
 
 export type CustomLayersOverlayArgs = {
   mapRef: RefObject<MapLibreMap | null>;
   popupRef: RefObject<Popup | null>;
   mapReady: boolean;
-  theme: Theme;
+  theme: MapTheme;
 };
+
+const TYPE_ICON = { polygon: Pentagon, line: Spline, point: CircleDot } as const;
 
 /** Teks dari file unggahan wajib di-escape sebelum masuk popup HTML. */
 function escapeHtml(value: unknown): string {
@@ -133,7 +137,7 @@ export function useCustomLayersOverlay({ mapRef, popupRef, mapReady }: CustomLay
               "circle-color": layer.color,
               "circle-radius": 5.5,
               "circle-opacity": layer.opacity,
-              "circle-stroke-color": "#FFFFFF",
+              "circle-stroke-color": mapColor.markerStroke(),
               "circle-stroke-width": 1.5,
             },
           });
@@ -222,52 +226,33 @@ export function CustomLayersControl({ layers, selectedIds, onToggle }: ControlPr
   if (layers.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2 rounded-card border border-border bg-neutral-bg/30 p-3">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wider text-ink">
-          <Layers className="size-3.5 text-primary" />
-          <span>Lapisan Riset Kustom</span>
-        </span>
-        <span className="rounded-full bg-primary-soft px-1.5 py-0.2 text-[10px] font-semibold text-primary">
-          {layers.length}
-        </span>
-      </div>
-
-      <p className="text-[11px] text-ink-muted">
-        Lapisan spasial yang ditambahkan oleh peneliti di CMS.
-      </p>
-
-      <div className="flex flex-col gap-1.5 mt-1">
-        {layers.map((layer) => {
-          const isChecked = selectedIds.has(layer.id);
-          return (
-            <label
-              key={layer.id}
-              className={cn(
-                "flex items-center gap-2.5 rounded-button border px-2.5 py-1.5 cursor-pointer text-caption transition-colors",
-                isChecked ? "border-primary/50 bg-surface shadow-xs" : "border-border bg-surface/50 text-ink-muted",
-              )}
-            >
-              <input
+    <Card variant="subtle" padding="compact">
+      <Section
+        title="Lapisan riset kustom"
+        description="Lapisan spasial yang ditambahkan oleh peneliti di CMS."
+        aside={<Chip variant="accent" aria-label={`${layers.length} lapisan`}>{layers.length}</Chip>}
+      >
+        <div className="flex flex-col gap-1.5">
+          {layers.map((layer) => {
+            const TypeIcon = TYPE_ICON[layer.layerType];
+            return (
+              <ChoiceCard
+                key={layer.id}
                 type="checkbox"
-                checked={isChecked}
+                density="compact"
+                checked={selectedIds.has(layer.id)}
                 onChange={() => onToggle(layer.id)}
-                className="size-3.5 accent-primary rounded"
+                leading={
+                  // Warna lapisan berasal dari data CMS (diatur peneliti), bukan token desain.
+                  <span aria-hidden className="size-3 shrink-0 rounded-full border border-ink/20" style={{ backgroundColor: layer.color, opacity: layer.opacity }} />
+                }
+                title={layer.name}
+                trailing={<TypeIcon className="size-3 shrink-0 text-ink-muted" aria-hidden />}
               />
-              <span
-                className="size-3 shrink-0 rounded-full border border-black/20"
-                style={{ backgroundColor: layer.color, opacity: layer.opacity }}
-              />
-              <div className="flex flex-1 items-center justify-between min-w-0">
-                <span className="truncate font-medium text-ink">{layer.name}</span>
-                {layer.layerType === "polygon" && <Pentagon className="size-3 shrink-0 text-ink-muted ml-1" />}
-                {layer.layerType === "line" && <Spline className="size-3 shrink-0 text-ink-muted ml-1" />}
-                {layer.layerType === "point" && <CircleDot className="size-3 shrink-0 text-ink-muted ml-1" />}
-              </div>
-            </label>
-          );
-        })}
-      </div>
-    </div>
+            );
+          })}
+        </div>
+      </Section>
+    </Card>
   );
 }

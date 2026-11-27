@@ -7,7 +7,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateView } from "@/components/ui/StateView";
-import { requireUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { formatCount } from "@/lib/format";
 import { viirsMeta, viirsPreprocessing, viirsStats } from "@/lib/viirs/data";
 import { CLASS_LABEL, CLASS_RULE, RADIANCE_UNIT, fmt2, fmtShare, longDate, monthLabel } from "@/lib/viirs/format";
@@ -56,7 +56,7 @@ const COMPONENTS: Array<{ name: string; technique: string; where: string }> = [
 ];
 
 async function Preprocessing() {
-  await requireUser();
+  await getCurrentUser();
   const pre = viirsPreprocessing;
   const meta = viirsMeta;
   const paper = pre.paperTable2;

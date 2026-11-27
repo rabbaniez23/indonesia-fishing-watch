@@ -67,7 +67,7 @@ export function InfoTip({ label, children, className }: { label: string; childre
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={toggle}
-        className="inline-flex size-7 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-primary"
+        className="inline-flex size-7 items-center justify-center text-ink-muted hover:bg-surface-subtle hover:text-primary"
       >
         <Info className="size-4" aria-hidden />
       </button>

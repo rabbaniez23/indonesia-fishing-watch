@@ -1,0 +1,41 @@
+# Dependencies & Build artifacts
+node_modules
+.next
+.turbo
+dist
+build
+
+# Git & Agent tooling
+.git
+.github
+.gitignore
+.agents
+.claude
+.design
+.taste-skill
+
+# Environment & Local secrets
+.env.local
+.env.*.local
+.env.production
+
+# Persistent SQLite database files (akan di-mount via volume)
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/research-uploads/*
+!data/sample-datasets
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# Documentation temporary exports
+docs/hki/*.pdf
+docs/hki/*.docx

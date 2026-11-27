@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Worker MapLibre hasil salinan (scripts/copy-maplibre-worker.mjs), bukan kode proyek.
     "public/vendor/**",
+    // Folder agent dan tool asistensi lokal
+    ".agents/**",
+    ".claude/**",
+    ".design/**",
+    ".taste-skill/**",
   ]),
 ]);
 

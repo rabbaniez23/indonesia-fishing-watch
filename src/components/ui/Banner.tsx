@@ -25,7 +25,7 @@ export function Banner({ tone, title, children, action, className }: BannerProps
     >
       <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">{title}</p>
+        <p className="font-bold tracking-wide uppercase">{title}</p>
         {children ? <div className="text-ink">{children}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

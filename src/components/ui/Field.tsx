@@ -70,7 +70,36 @@ export function SelectField({ label, helper, className, id, children, ...rest }:
   );
 }
 
-type TextAreaFieldProps = ComponentProps<"textarea"> & { label: string; helper?: ReactNode; error?: string | null };
+type RangeFieldProps = Omit<ComponentProps<"input">, "type" | "value" | "onChange"> & {
+  label: string;
+  value: number;
+  onValueChange: (value: number) => void;
+  /** Nilai yang ditampilkan di label; bawaan persen untuk rentang 0–1. */
+  formatValue?: (value: number) => string;
+};
+
+/** Slider 44px dengan label yang menyebut nilai saat ini, mis. "Kepekatan warna: 85%". */
+export function RangeField({ label, value, onValueChange, formatValue = (v) => `${Math.round(v * 100)}%`, className, id, ...rest }: RangeFieldProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+  return (
+    <div className={cn("flex flex-col gap-1", className)}>
+      <label htmlFor={inputId} className="font-medium text-ink">
+        {label}: {formatValue(value)}
+      </label>
+      <input
+        id={inputId}
+        type="range"
+        value={value}
+        onChange={(e) => onValueChange(Number(e.target.value))}
+        className="h-11 accent-primary"
+        {...rest}
+      />
+    </div>
+  );
+}
+
+type TextAreaFieldProps =ComponentProps<"textarea"> & { label: string; helper?: ReactNode; error?: string | null };
 
 /** Textarea dengan label terlihat, helper/error di bawah (DS §7.2). */
 export function TextAreaField({ label, helper, error, className, id, rows = 4, ...rest }: TextAreaFieldProps) {

@@ -70,7 +70,19 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/reports">["
             regions={regions.map((r) => ({ id: r.id, name: r.name }))}
             defaults={{ regionId: defaults.regionId, from: defaults.from, to: defaults.to }}
             maxDate={addDays(todayUtc(), -1)}
-            initial={initialType ? { type: initialType, vesselId: str(sp.vesselId), from: str(sp.from), to: str(sp.to), open: true } : undefined}
+            initial={
+              initialType
+                ? {
+                    type: initialType,
+                    // Wilayah dari tautan hanya dipakai bila termasuk wilayah yang bisa dianalisis.
+                    regionId: regions.some((r) => r.id === sp.region) ? str(sp.region) : undefined,
+                    vesselId: str(sp.vesselId),
+                    from: str(sp.from),
+                    to: str(sp.to),
+                    open: true,
+                  }
+                : undefined
+            }
           />
         }
       />

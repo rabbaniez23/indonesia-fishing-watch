@@ -24,6 +24,8 @@ type MetricCardProps = {
   /** Kalimat penjelas saat nilai kosong (DS §7.3). */
   unknownText?: string;
   loading?: boolean;
+  /** Ikon dekoratif di samping label. */
+  icon?: ReactNode;
   className?: string;
 };
 
@@ -38,6 +40,7 @@ export function MetricCard({
   footer,
   unknownText = "Data belum tersedia untuk menghitung nilai ini.",
   loading = false,
+  icon,
   className,
 }: MetricCardProps) {
   return (
@@ -49,13 +52,16 @@ export function MetricCard({
       aria-busy={loading || undefined}
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-card-title font-semibold text-ink-muted">{label}</h3>
+        <div className="flex items-center gap-2">
+          {icon ? icon : null}
+          <h3 className="text-caption font-bold tracking-[0.14em] text-ink-muted uppercase">{label}</h3>
+        </div>
         {info ? <InfoTip label={label} className="-mt-1 -mr-2">{info}</InfoTip> : null}
       </div>
       {loading ? (
         <div className="h-10 w-32 animate-pulse rounded-input bg-surface-subtle" aria-label="Memuat nilai" />
       ) : (
-        <p className="tabular text-metric-mobile font-semibold sm:text-metric">{value ?? EMPTY_VALUE}</p>
+        <p className="tabular text-metric-mobile font-bold sm:text-metric">{value ?? EMPTY_VALUE}</p>
       )}
       <p className="text-caption text-ink-muted">
         {[unit, period].filter(Boolean).join(" · ")}

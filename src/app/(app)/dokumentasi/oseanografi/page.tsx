@@ -6,7 +6,7 @@ import { OceanSourceTable } from "@/components/oseanografi/OceanSourceTable";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateView } from "@/components/ui/StateView";
-import { requireUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { oceanMeta } from "@/lib/oseanografi/data";
 import { longDate } from "@/lib/viirs/format";
 
@@ -27,7 +27,7 @@ export default function DokumentasiOseanografiPage() {
 }
 
 async function Content() {
-  await requireUser();
+  await getCurrentUser();
   const g = oceanMeta.grid;
   const [c0, c1] = oceanMeta.climatology;
   const lonE = g.lon0 + g.nx * g.res;

@@ -1,23 +1,28 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import Link from "next/link";
-import { ChevronRight, Ship } from "lucide-react";
-import { FilterBar } from "@/components/filters/FilterBar";
+import { Suspense, type ReactNode } from "react";
+import { Download } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { regionNote } from "@/components/layout/RegionNotice";
+import { reportHref } from "@/components/reports/DownloadDataLinks";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { DataNotes } from "@/components/ui/DataNotes";
 import { DataTable } from "@/components/ui/DataTable";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSources } from "@/components/ui/PageSources";
 import { StateView } from "@/components/ui/StateView";
 import { Tabs } from "@/components/ui/Tabs";
+import { Text } from "@/components/ui/Text";
+import { TextLink } from "@/components/ui/TextLink";
 import { VesselEvents } from "@/components/vessels/VesselEvents";
-import { addDays, defaultFilter, parseFilter, todayUtc } from "@/lib/analysis/period";
+import { parseFilter } from "@/lib/analysis/period";
 import { can } from "@/lib/auth/roles";
 import { requireUser } from "@/lib/auth/session";
 import { SaveFindingButton } from "@/components/findings/SaveFindingButton";
 import { getVessel, isValidVesselId } from "@/lib/gfw/adapters";
 import { GfwError } from "@/lib/gfw/http";
 import type { SelfReportedIdentity } from "@/lib/gfw/schemas";
-import { formatCount, formatDateTimeUTC, formatDateUTC } from "@/lib/format";
+import { formatCount, formatDateRangeUTC, formatDateTimeUTC, formatDateUTC } from "@/lib/format";
 import { listRegions } from "@/lib/regions";
 import { summarizeIdentity, type TypedValue } from "@/lib/vessels/identity";
 import { vesselTypeLabel } from "@/lib/vessels/labels";
@@ -36,7 +41,7 @@ export default function VesselProfilePage({ params, searchParams }: PageProps<"/
 
 const na = <span className="text-ink-muted">Tidak tersedia</span>;
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-ink-muted">{label}</dt>
@@ -70,8 +75,8 @@ async function Profile({ params, searchParams }: { params: PageProps<"/vessels/[
   const s = summarizeIdentity(identity, id);
   const p = s.primary;
   const regions = listRegions().filter((r) => r.analyzable);
-  const { filter } = parseFilter(sp, regions.map((r) => r.id));
-  const defaults = defaultFilter(regions[0]?.id ?? "");
+  const { filter, error } = parseFilter(sp, regions.map((r) => r.id));
+  const region = regions.find((r) => r.id === filter.regionId);
   const name = p?.shipname ?? "Nama tidak tersedia";
 
   const identityTab = (
@@ -105,10 +110,10 @@ async function Profile({ params, searchParams }: { params: PageProps<"/vessels/[
       </Card>
 
       <Card>
-        <CardHeader as="h3" title="Registry" />
+        <CardHeader as="h3" title="Registri" />
         {s.registryShown > 0 ? (
           <DataTable
-            caption="Record registry"
+            caption="Catatan registri"
             rows={identity.registryInfo.map((r, i) => ({ ...r, i }))}
             rowKey={(r) => String(r.i)}
             columns={[
@@ -147,9 +152,9 @@ async function Profile({ params, searchParams }: { params: PageProps<"/vessels/[
               key: "n",
               header: "Nama",
               cell: (o) => (
-                <Link href={`/vessels/${o.id}`} className="font-medium text-primary underline underline-offset-2">
+                <TextLink href={`/vessels/${o.id}?${new URLSearchParams({ region: filter.regionId, from: filter.from, to: filter.to })}`}>
                   {o.shipname ?? "Tidak tersedia"}
-                </Link>
+                </TextLink>
               ),
             },
             { key: "m", header: "MMSI", cell: (o) => <span className="font-mono text-[13px]">{o.ssvid ?? "—"}</span> },
@@ -163,85 +168,68 @@ async function Profile({ params, searchParams }: { params: PageProps<"/vessels/[
 
   return (
     <>
-      <nav aria-label="Breadcrumb" className="text-caption text-ink-muted">
-        <ol className="flex flex-wrap items-center gap-1">
-          <li>
-            <Link href="/vessels" className="text-primary underline underline-offset-2">
-              Kapal
-            </Link>
-          </li>
-          <li aria-hidden>
-            <ChevronRight className="size-3.5" />
-          </li>
-          <li aria-current="page">{name}</li>
-        </ol>
-      </nav>
-
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-button bg-primary-soft text-primary" aria-hidden>
-            <Ship className="size-5" />
+      <PageHeader
+        title={name}
+        description={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>
+              MMSI <span className="font-mono text-ink">{p?.ssvid ?? "—"}</span>
+            </span>
+            <span>
+              IMO <span className="font-mono text-ink">{p?.imo ?? "—"}</span>
+            </span>
+            <span>Bendera {p?.flag ?? "tidak diketahui"}</span>
           </span>
-          <div className="min-w-0">
-            <h1 className="text-[24px] leading-[32px] font-semibold break-words sm:text-page-title">{name}</h1>
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink-muted">
-              <span>
-                MMSI <span className="font-mono text-ink">{p?.ssvid ?? "—"}</span>
-              </span>
-              <span>
-                IMO <span className="font-mono text-ink">{p?.imo ?? "—"}</span>
-              </span>
-              <span>Bendera {p?.flag ?? "tidak diketahui"}</span>
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {s.sources.map((src) => (
-                <Badge key={src} tone="info">
-                  Identitas dari {src}
-                </Badge>
-              ))}
-            </div>
-          </div>
+        }
+        actions={
+          <SaveFindingButton
+            canCreate={canCreate}
+            filter={{ regionId: filter.regionId, from: filter.from, to: filter.to }}
+            defaultTitle={`Tinjau kapal ${name}`}
+            source={{
+              type: "vessel",
+              vesselId: id,
+              name: p?.shipname ?? null,
+              mmsi: p?.ssvid ?? null,
+              imo: p?.imo ?? null,
+              flag: p?.flag ?? null,
+              datasetResolved: result.datasetResolved,
+              fetchedAt: result.fetchedAt,
+            }}
+          />
+        }
+      />
+      {s.sources.length > 0 ? (
+        <div className="-mt-2 flex flex-wrap gap-2">
+          {s.sources.map((src) => (
+            <Badge key={src} tone="info">
+              Identitas dari {src}
+            </Badge>
+          ))}
         </div>
-        <SaveFindingButton
-          canCreate={canCreate}
-          filter={{ regionId: filter.regionId, from: filter.from, to: filter.to }}
-          defaultTitle={`Tinjau kapal ${name}`}
-          source={{
-            type: "vessel",
-            vesselId: id,
-            name: p?.shipname ?? null,
-            mmsi: p?.ssvid ?? null,
-            imo: p?.imo ?? null,
-            flag: p?.flag ?? null,
-            datasetResolved: result.datasetResolved,
-            fetchedAt: result.fetchedAt,
-          }}
-        />
-      </header>
+      ) : null}
 
-      <Card>
-        <CardHeader
-          as="h2"
-          title="Periode riwayat"
-          description="Riwayat kegiatan di tab Aktivitas dan Kunjungan pelabuhan mengikuti wilayah dan tanggal ini."
-          actions={
-            canCreate ? (
-              <Link
-                href={`/reports?${new URLSearchParams({ new: "kejadian_kapal", vesselId: id, from: filter.from, to: filter.to })}`}
-                className="font-medium text-primary underline underline-offset-2"
-              >
-                Unduh riwayat (CSV)
-              </Link>
-            ) : undefined
-          }
-        />
-        <FilterBar
-          regions={regions.map((r) => ({ id: r.id, name: r.name }))}
-          applied={{ regionId: filter.regionId, from: filter.from, to: filter.to }}
-          defaults={{ regionId: defaults.regionId, from: defaults.from, to: defaults.to }}
-          maxDate={addDays(todayUtc(), -1)}
-        />
-      </Card>
+      {/* Wilayah & periode diatur dari filter global di topbar; di sini cukup dijelaskan apa yang mengikutinya. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-border py-3">
+        <Text size="caption" tone="muted">
+          Riwayat di tab Aktivitas dan Kunjungan pelabuhan:{" "}
+          <span className="font-bold text-ink">{region?.name ?? "wilayah tidak diketahui"}</span> · {formatDateRangeUTC(filter.from, filter.to)}
+        </Text>
+        {canCreate ? (
+          <TextLink href={reportHref("kejadian_kapal", filter, { vesselId: id })} className="inline-flex items-center gap-2">
+            <Download className="size-4" aria-hidden />
+            Unduh riwayat (CSV)
+          </TextLink>
+        ) : null}
+      </div>
+
+      <DataNotes
+        notes={[
+          error ? { tone: "error", title: error } : null,
+          region ? regionNote(region) : null,
+          { tone: "info", title: "Data identitas diisi sendiri oleh kapal.", body: "Nama, bendera, dan jenis kapal dari AIS bisa berubah atau keliru. Bendera = bendera kapal, bukan kewarganegaraan pemilik. Profil ini tidak menyatakan legalitas kapal." },
+        ]}
+      />
 
       <Tabs
         label="Profil kapal"
@@ -260,10 +248,9 @@ async function Profile({ params, searchParams }: { params: PageProps<"/vessels/[
         ]}
       />
 
-      <p className="text-caption text-ink-muted">
-        Sumber identitas: Global Fishing Watch · {result.datasetResolved ?? "versi belum diketahui"} · diambil {formatDateTimeUTC(result.fetchedAt)}.
-        Bendera = bendera kapal, bukan kewarganegaraan pemilik. Profil tidak menyatakan legalitas kapal.
-      </p>
+      <PageSources guideHref="/dokumentasi/sumber-data">
+        Identitas dari Global Fishing Watch · {result.datasetResolved ?? "versi belum diketahui"} · diambil {formatDateTimeUTC(result.fetchedAt)}.
+      </PageSources>
     </>
   );
 }

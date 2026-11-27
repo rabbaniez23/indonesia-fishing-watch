@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Anchor, ChevronRight } from "lucide-react";
+import { Anchor, ChevronRight, Ship, Clock, MapPin } from "lucide-react";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PortVisits } from "@/components/ports/PortVisits";
@@ -36,62 +36,71 @@ async function Detail({ params, searchParams }: { params: PageProps<"/ports/[por
   if (regions.length === 0) return <StateView state="gated" title="Belum ada wilayah tervalidasi" />;
   const { filter } = parseFilter(sp, regions.map((r) => r.id), new Date(), PORT_MAX_DAYS);
   const defaults = defaultFilter(regions[0].id);
-  // Ringkasan dari agregasi tersimpan (bila sudah ada untuk filter yang sama); tidak memicu job baru.
   const part = loadPortPart({ type: "port_visits", regionId: filter.regionId, start: filter.start, end: filter.end });
   const summary = part.result?.payload.ports.find((p) => p.portId === portId) ?? null;
   const backQuery = new URLSearchParams({ region: filter.regionId, from: filter.from, to: filter.to }).toString();
 
   return (
     <>
+      {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="text-caption text-ink-muted">
-        <ol className="flex flex-wrap items-center gap-1">
+        <ol className="flex flex-wrap items-center gap-1.5">
           <li>
-            <Link href={`/ports?${backQuery}`} className="text-primary underline underline-offset-2">
+            <Link href={`/ports?${backQuery}`} className="text-ink-muted underline-offset-2 transition-colors hover:text-ink hover:underline">
               Kunjungan pelabuhan
             </Link>
           </li>
           <li aria-hidden>
-            <ChevronRight className="size-3.5" />
+            <ChevronRight className="size-3 text-ink-muted/50" />
           </li>
-          <li aria-current="page">{summary?.name ?? portId}</li>
+          <li aria-current="page" className="font-medium text-ink">{summary?.name ?? portId}</li>
         </ol>
       </nav>
-      <header className="flex items-start gap-3">
-        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-button bg-primary-soft text-primary" aria-hidden>
-          <Anchor className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-[24px] leading-[32px] font-semibold break-words sm:text-page-title">{summary?.name ?? "Nama tidak tersedia"}</h1>
-          <p className="mt-1 text-ink-muted">
-            ID pelabuhan GFW <span className="font-mono text-ink">{portId}</span>
-            {summary?.flag ? ` · negara ${summary.flag}` : ""} · referensi dari kunjungan teramati
-          </p>
+
+      {/* Header with icon */}
+      <header className="relative overflow-hidden">
+        <div className="flex items-start gap-4">
+          <span className="mt-1 inline-flex size-12 shrink-0 items-center justify-center border border-data-port/40 bg-data-port/10" aria-hidden>
+            <Anchor className="size-6 text-data-port" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-[24px] leading-[32px] font-bold tracking-[-0.01em] break-words uppercase sm:text-page-title">{summary?.name ?? "Nama tidak tersedia"}</h1>
+            <p className="mt-1 text-ink-muted">
+              Kode pelabuhan GFW <span className="font-mono text-ink">{portId}</span>
+              {summary?.flag ? ` · Negara ${summary.flag}` : ""} · Terdata dari rekaman AIS
+            </p>
+          </div>
         </div>
+        <div className="mt-4 h-px bg-gradient-to-r from-data-port/60 via-data-port/20 to-transparent" aria-hidden />
       </header>
 
+      {/* Summary stats */}
       {summary ? (
-        <dl className="grid grid-cols-2 gap-4 glass rounded-card p-4 md:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-4 border border-border bg-surface/50 p-5 md:grid-cols-5">
           {[
-            ["Kunjungan", formatCount(summary.visits)],
-            ["ID kapal", formatCount(summary.vessels)],
-            ["Durasi median", formatDuration(summary.medianDurationHours)],
-            ["Anchorage", formatCount(summary.anchorages)],
-            ["Di dermaga", summary.atDockShare === null ? "Tidak tersedia" : `${Math.round(summary.atDockShare * 100)}%`],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-caption text-ink-muted">{label}</dt>
-              <dd className="tabular text-section-title font-semibold">{value}</dd>
+            { icon: <Anchor className="size-4 text-data-port" />, label: "Total kunjungan", value: formatCount(summary.visits) },
+            { icon: <Ship className="size-4 text-data-presence" />, label: "Kapal unik", value: formatCount(summary.vessels) },
+            { icon: <Clock className="size-4 text-accent" />, label: "Durasi median", value: formatDuration(summary.medianDurationHours) },
+            { icon: <MapPin className="size-4 text-ink-muted" />, label: "Area labuh", value: formatCount(summary.anchorages) },
+            { icon: <Anchor className="size-4 text-ink-muted" />, label: "Merapat dermaga", value: summary.atDockShare === null ? "—" : `${Math.round(summary.atDockShare * 100)}%` },
+          ].map(({ icon, label, value }) => (
+            <div key={label} className="flex flex-col gap-1">
+              <dt className="flex items-center gap-1.5 text-caption text-ink-muted">
+                <span aria-hidden>{icon}</span>
+                {label}
+              </dt>
+              <dd className="tabular text-section-title font-bold">{value}</dd>
             </div>
           ))}
-          <p className="col-span-2 text-caption text-ink-muted md:col-span-5">
-            Ringkasan {formatDateRangeUTC(filter.from, filter.to)} dari agregasi tersimpan. Bendera kapal terbanyak:{" "}
+          <p className="col-span-2 border-t border-border pt-3 text-caption text-ink-muted md:col-span-5">
+            Periode {formatDateRangeUTC(filter.from, filter.to)}. Bendera kapal terbanyak:{" "}
             {summary.topVesselFlags.map(([f, n]) => `${f ?? "tidak diketahui"} (${formatCount(n)})`).join(", ")}.
           </p>
         </dl>
       ) : null}
 
       <Card>
-        <CardHeader as="h2" title="Periode" description={`Kunjungan yang dimulai dalam periode (maks. ${PORT_MAX_DAYS} hari).`} />
+        <CardHeader as="h2" title="Periode analisis" description={`Kunjungan kapal yang dimulai dalam rentang waktu (maks. ${PORT_MAX_DAYS} hari).`} />
         <FilterBar
           regions={regions.map((r) => ({ id: r.id, name: r.name }))}
           applied={{ regionId: filter.regionId, from: filter.from, to: filter.to }}
@@ -102,7 +111,7 @@ async function Detail({ params, searchParams }: { params: PageProps<"/ports/[por
       </Card>
 
       <Card>
-        <CardHeader as="h2" title="Daftar kunjungan" />
+        <CardHeader as="h2" title="Daftar kunjungan kapal" description="Rincian riwayat singgah setiap kapal di pelabuhan ini." />
         <PortVisits portId={portId} filter={{ regionId: filter.regionId, from: filter.from, to: filter.to }} />
       </Card>
     </>

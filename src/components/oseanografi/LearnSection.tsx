@@ -122,7 +122,7 @@ export function LearnSection({ variables, seasonal, trends, link, wppNames }: Pr
         links={[
           ["/oseanografi?tab=peta&var=sst", "Peta suhu"],
           ["/oseanografi?tab=peta&var=chl", "Peta klorofil"],
-          ["/oseanografi?tab=musiman", "Pola musiman per WPP"],
+          ["/oseanografi?tab=waktu", "Pola musiman per WPP"],
         ]}
       >
         <p>
@@ -187,7 +187,7 @@ export function LearnSection({ variables, seasonal, trends, link, wppNames }: Pr
           ) : null,
         ].filter(Boolean)}
         links={[
-          ["/oseanografi?tab=tren", "Tren per WPP"],
+          ["/oseanografi?tab=waktu", "Tren per WPP (bagian Untuk peneliti)"],
           ["/oseanografi?tab=peta&var=sst", "Peta suhu"],
         ]}
       >

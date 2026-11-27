@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import Link from "next/link";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent, Popup } from "maplibre-gl";
 import metaJson from "@/data/viirs/meta.json";
-import { cn } from "@/lib/cn";
+import { ChoiceCard } from "@/components/ui/ChoiceCard";
+import { ToggleChip } from "@/components/ui/Chip";
+import { Section } from "@/components/ui/Section";
+import { Text } from "@/components/ui/Text";
+import { TextLink } from "@/components/ui/TextLink";
 import { formatCount, formatLatLon } from "@/lib/format";
 import { CLASS_LABEL, CLASS_RULE, monthLabel } from "@/lib/viirs/format";
 import { densityFeatures, type DensityKey } from "@/lib/viirs/grid";
 import type { ViirsDensity } from "@/lib/viirs/types";
+import { rampVars, resolveRamp, type MapTheme } from "./map-tokens";
+import { RampSwatch } from "./map-ui";
 
 /**
  * Lapisan tambahan VIIRS di menu Peta: heatmap kepadatan deteksi kapal malam (akumulasi seluruh periode data VIIRS,
@@ -19,11 +24,10 @@ import type { ViirsDensity } from "@/lib/viirs/types";
 const meta = metaJson as { dateRange: { start: string; end: string } };
 export const VIIRS_PERIOD = `${monthLabel(meta.dateRange.start.slice(0, 7))} – ${monthLabel(meta.dateRange.end.slice(0, 7))}`;
 
-type Theme = "dark" | "light";
-/** Ramp satu hue (magenta): gelap → terang di basemap gelap, terang → gelap di basemap terang. */
-export const VIIRS_RAMP: Record<Theme, string[]> = {
-  dark: ["#5B1A5E", "#86207F", "#B02A9C", "#D946B8", "#F07FD3", "#FBD3F1"],
-  light: ["#F5C6EC", "#E58AD6", "#C94FB8", "#A32796", "#7A1670", "#55104F"],
+/** Ramp magenta 6 kelas sebagai rujukan `--ramp-viirs-*` (lihat globals.css). */
+export const VIIRS_RAMP: Record<MapTheme, string[]> = {
+  dark: rampVars("--ramp-viirs-dark", 6),
+  light: rampVars("--ramp-viirs", 6),
 };
 
 export const VIIRS_OPTIONS: Array<{ key: DensityKey; label: string }> = [
@@ -51,8 +55,9 @@ const SOURCE = "viirs";
 const HEAT = "viirs-heat";
 const HIT = "viirs-hit";
 
-function heatColor(theme: Theme): unknown {
-  const r = VIIRS_RAMP[theme];
+function heatColor(theme: MapTheme): unknown {
+  const r = resolveRamp(VIIRS_RAMP[theme]);
+  // Kepadatan 0 harus tembus pandang (bukan warna desain), supaya basemap tetap terlihat di luar sebaran.
   return ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", 0.12, r[0], 0.3, r[1], 0.5, r[2], 0.7, r[3], 0.88, r[4], 1, r[5]];
 }
 
@@ -66,7 +71,7 @@ type OverlayArgs = {
   mapRef: RefObject<MapLibreMap | null>;
   popupRef: RefObject<Popup | null>;
   mapReady: boolean;
-  theme: Theme;
+  theme: MapTheme;
   /** null = lapisan VIIRS mati. */
   selection: DensityKey | null;
 };
@@ -181,78 +186,55 @@ export function ViirsLayerControl({
   onChange: (key: DensityKey | null) => void;
   status: "off" | "loading" | "ready" | "error";
   max: number;
-  theme: Theme;
+  theme: MapTheme;
 }) {
   const ramp = VIIRS_RAMP[theme];
   const enabled = selection !== null;
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-card-title font-semibold">Lapisan tambahan</legend>
-      <label
-        className={cn(
-          "flex min-h-11 cursor-pointer items-center gap-3 rounded-button border px-3 py-2",
-          enabled ? "border-primary bg-primary-soft" : "border-border hover:bg-surface-subtle",
-        )}
-      >
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={(e) => onChange(e.target.checked ? "all" : null)}
-          className="size-4 accent-[var(--color-primary)]"
-        />
-        <span aria-hidden className="h-3 w-6 shrink-0 rounded-sm" style={{ background: `linear-gradient(90deg, ${ramp[0]}, ${ramp[ramp.length - 1]})` }} />
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <span className="font-medium">VIIRS · kapal malam</span>
-          <span className="text-caption text-ink-muted">Kepadatan deteksi, {VIIRS_PERIOD}</span>
-        </span>
-      </label>
+    <Section as="fieldset" title="Lapisan tambahan">
+      <ChoiceCard
+        type="checkbox"
+        checked={enabled}
+        onChange={(e) => onChange(e.target.checked ? "all" : null)}
+        leading={<RampSwatch colors={ramp} className="h-3 w-6" />}
+        title="VIIRS · kapal malam"
+        description={`Kepadatan deteksi, ${VIIRS_PERIOD}`}
+      />
       {enabled ? (
         <div className="flex flex-col gap-2 pl-1">
           <div role="group" aria-label="Kelas radiansi VIIRS" className="flex flex-wrap gap-1.5">
             {VIIRS_OPTIONS.map((o) => (
-              <button
-                key={o.key}
-                type="button"
-                aria-pressed={o.key === selection}
-                onClick={() => onChange(o.key)}
-                className={cn(
-                  "inline-flex h-8 items-center rounded-full border px-2.5 text-caption transition-colors duration-150",
-                  o.key === selection ? "border-primary bg-primary-soft font-semibold text-primary" : "border-border-control bg-surface text-ink hover:bg-surface-subtle",
-                )}
-              >
+              <ToggleChip key={o.key} size="sm" pressed={o.key === selection} onClick={() => onChange(o.key)}>
                 {o.label}
-              </button>
+              </ToggleChip>
             ))}
           </div>
-          {status === "loading" ? <p className="text-caption text-ink-muted" role="status">Memuat data VIIRS…</p> : null}
+          {status === "loading" ? (
+            <Text size="caption" tone="muted" role="status">
+              Memuat data VIIRS…
+            </Text>
+          ) : null}
           {status === "error" ? (
-            <p className="text-caption text-error" role="status">
+            <Text size="caption" tone="error" role="status">
               Data VIIRS gagal dimuat.
-            </p>
+            </Text>
           ) : null}
           {status === "ready" ? (
-            <div className="flex flex-col gap-1 text-caption text-ink-muted">
+            <Text as="div" size="caption" tone="muted" className="flex flex-col gap-1">
               <span className="flex items-center gap-2">
                 <span>Jarang</span>
-                <span aria-hidden className="flex h-2.5 flex-1 overflow-hidden rounded-[3px]">
-                  {ramp.map((c) => (
-                    <span key={c} className="h-full flex-1" style={{ background: c }} />
-                  ))}
-                </span>
+                <RampSwatch colors={ramp} mode="steps" className="h-2.5 flex-1" />
                 <span>Padat</span>
               </span>
               <span className="tabular">Maks. {formatCount(max)} deteksi per sel 0,1°</span>
-            </div>
+            </Text>
           ) : null}
-          <p className="text-caption text-ink-muted">
+          <Text size="caption" tone="muted">
             Akumulasi seluruh data VIIRS di 11 WPP; <strong className="font-medium text-ink">tidak mengikuti filter periode</strong>. Lampu yang
-            terdeteksi satelit, bukan identitas kapal.{" "}
-            <Link href="/viirs?tab=peta" className="font-medium text-primary underline underline-offset-2">
-              Analisis VIIRS
-            </Link>
-          </p>
+            terdeteksi satelit, bukan identitas kapal. <TextLink href="/viirs?tab=peta">Analisis VIIRS</TextLink>
+          </Text>
         </div>
       ) : null}
-    </fieldset>
+    </Section>
   );
 }

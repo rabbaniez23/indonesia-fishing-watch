@@ -28,7 +28,7 @@ type UserRow = SafeUser & { password_hash: string; status: "active" | "disabled"
 
 export class AuthError extends Error {
   constructor(
-    public readonly code: "EMAIL_TAKEN" | "INVALID_INPUT" | "INVITE_INVALID",
+    public readonly code: "EMAIL_TAKEN" | "INVALID_INPUT" | "INVITE_INVALID" | "ACCOUNT_DISABLED",
     message: string,
   ) {
     super(message);
@@ -92,6 +92,94 @@ export async function createUser(input: NewUser, actorId: string | null = null):
   if (findUserRowByEmail(user.email)) throw new AuthError("EMAIL_TAKEN", "Email sudah terdaftar.");
   const passwordHash = await hashPassword(input.password);
   insertUser(user, passwordHash, actorId);
+  return user;
+}
+
+export type OAuthProvider = "google";
+
+/**
+ * Mencari pengguna yang terhubung dengan akun OAuth, atau menghubungkannya jika email sudah ada,
+ * atau membuat pengguna baru jika belum ada.
+ */
+export function findOrCreateOAuthUser(input: {
+  provider: OAuthProvider;
+  providerUserId: string;
+  email: string;
+  name: string;
+}): SafeUser {
+  const db = getDb();
+  const normalizedEmail = normalizeEmail(input.email);
+  const now = nowIso();
+
+  // 1. Cek apakah akun OAuth ini sudah terdaftar
+  const oauthRow = db
+    .prepare(
+      `SELECT u.* FROM oauth_accounts oa
+       JOIN users u ON u.id = oa.user_id
+       WHERE oa.provider = ? AND oa.provider_user_id = ?`,
+    )
+    .get(input.provider, input.providerUserId) as UserRow | undefined;
+
+  if (oauthRow) {
+    if (oauthRow.status !== "active") {
+      throw new AuthError("ACCOUNT_DISABLED", "Akun ini dinonaktifkan.");
+    }
+    return toSafeUser(oauthRow);
+  }
+
+  // 2. Cek apakah email sudah terdaftar di users (misal mendaftar via email/password sebelumnya)
+  const existingUser = findUserRowByEmail(normalizedEmail);
+  if (existingUser) {
+    if (existingUser.status !== "active") {
+      throw new AuthError("ACCOUNT_DISABLED", "Akun ini dinonaktifkan.");
+    }
+    // Hubungkan akun OAuth ke user yang sudah ada
+    db.prepare(
+      `INSERT INTO oauth_accounts (id, user_id, provider, provider_user_id, email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(newId(), existingUser.id, input.provider, input.providerUserId, normalizedEmail, now);
+
+    recordAudit({
+      actorId: existingUser.id,
+      action: "user.link_oauth",
+      entityType: "user",
+      entityId: existingUser.id,
+      changes: { provider: input.provider },
+    });
+
+    return toSafeUser(existingUser);
+  }
+
+  // 3. Pengguna baru mendaftar via Google
+  const safeName = input.name.trim() || normalizedEmail.split("@")[0] || "Pengguna";
+  const user: SafeUser = {
+    id: newId(),
+    email: normalizedEmail,
+    name: safeName.slice(0, 120),
+    role: "user",
+  };
+  const unusableHash = `oauth$${input.provider}$${generateToken()}`;
+
+  transaction(db, () => {
+    db.prepare(
+      `INSERT INTO users (id, email, name, role, password_hash, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
+    ).run(user.id, user.email, user.name, user.role, unusableHash, now, now);
+
+    db.prepare(
+      `INSERT INTO oauth_accounts (id, user_id, provider, provider_user_id, email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(newId(), user.id, input.provider, input.providerUserId, normalizedEmail, now);
+
+    recordAudit({
+      actorId: user.id,
+      action: "user.create",
+      entityType: "user",
+      entityId: user.id,
+      changes: { role: user.role, provider: input.provider },
+    });
+  });
+
   return user;
 }
 
@@ -336,5 +424,69 @@ export function updateUserAccess(actorId: string, userId: string, change: { role
       changes: { role: { from: row.role, to: nextRole }, status: { from: row.status, to: nextStatus } },
     });
     return listUsers().find((u) => u.id === userId)!;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Pengelolaan Profil Pengguna Mandiri
+// ---------------------------------------------------------------------------
+
+export function getUserProfile(userId: string): (SafeUser & { status: string; createdAt: string }) | null {
+  const row = getDb()
+    .prepare("SELECT id, email, name, role, status, created_at FROM users WHERE id = ?")
+    .get(userId) as (SafeUser & { status: string; created_at: string }) | undefined;
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+export function updateProfileName(userId: string, name: string): SafeUser {
+  const trimmed = name.trim();
+  if (trimmed.length < 1 || trimmed.length > 120) {
+    throw new AuthError("INVALID_INPUT", "Nama wajib diisi (maksimal 120 karakter).");
+  }
+  const db = getDb();
+  const now = nowIso();
+  db.prepare("UPDATE users SET name = ?, updated_at = ? WHERE id = ?").run(trimmed, now, userId);
+  recordAudit({
+    actorId: userId,
+    action: "user.update_profile",
+    entityType: "user",
+    entityId: userId,
+    changes: { name: trimmed },
+  });
+  const updated = findUserById(userId);
+  if (!updated) throw new AuthError("INVALID_INPUT", "Pengguna tidak ditemukan.");
+  return updated;
+}
+
+export async function changeUserPassword(userId: string, currentPass: string, newPass: string): Promise<void> {
+  const row = getDb().prepare("SELECT * FROM users WHERE id = ?").get(userId) as UserRow | undefined;
+  if (!row) throw new AuthError("INVALID_INPUT", "Pengguna tidak ditemukan.");
+
+  const matches = await verifyPassword(currentPass, row.password_hash);
+  if (!matches) {
+    throw new AuthError("INVALID_INPUT", "Kata sandi saat ini tidak cocok.");
+  }
+
+  const policyError = validateNewPassword(newPass);
+  if (policyError) {
+    throw new AuthError("INVALID_INPUT", policyError);
+  }
+
+  const newHash = await hashPassword(newPass);
+  const now = nowIso();
+  getDb().prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").run(newHash, now, userId);
+  recordAudit({
+    actorId: userId,
+    action: "user.change_password",
+    entityType: "user",
+    entityId: userId,
   });
 }

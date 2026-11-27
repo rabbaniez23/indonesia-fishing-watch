@@ -32,12 +32,12 @@ export function StateView({ state, title, children, action, className }: StateVi
       role={state === "error" ? "alert" : "status"}
       aria-busy={state === "loading" || undefined}
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border-control/50 bg-white/45 px-6 py-10 text-center",
+        "flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border-control/50 bg-canvas/60 px-6 py-10 text-center",
         className,
       )}
     >
       <Icon className={cn("size-8", preset.tone, state === "loading" && "animate-spin")} aria-hidden />
-      <p className="max-w-prose text-card-title font-semibold">{title ?? preset.title}</p>
+      <p className="max-w-prose text-card-title font-bold tracking-wide uppercase">{title ?? preset.title}</p>
       {children ? <div className="max-w-prose text-ink-muted">{children}</div> : null}
       {action ? <div className="mt-1 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>

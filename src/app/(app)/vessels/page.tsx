@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
-import { FilterBar } from "@/components/filters/FilterBar";
-import { RegionNotice } from "@/components/layout/RegionNotice";
+import { regionNote } from "@/components/layout/RegionNotice";
 import { Suspense } from "react";
-import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { ProvenanceDetails } from "@/components/analysis/ProvenanceDetails";
 import { ReportLoader } from "@/components/analysis/ReportLoader";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { DataNotes } from "@/components/ui/DataNotes";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSources } from "@/components/ui/PageSources";
+import { PageTabs } from "@/components/ui/PageTabs";
 import { StateView } from "@/components/ui/StateView";
+import { Text } from "@/components/ui/Text";
+import { TextLink } from "@/components/ui/TextLink";
 import type { VesselsResult } from "@/lib/analysis/aggregate";
 import { loadPart } from "@/lib/analysis/parts";
-import { addDays, defaultFilter, parseFilter, todayUtc, type PeriodFilter } from "@/lib/analysis/period";
+import { overlapsRecentDelay, parseFilter, type PeriodFilter } from "@/lib/analysis/period";
 import { requireUser } from "@/lib/auth/session";
-import { cn } from "@/lib/cn";
+import { GLOSSARY } from "@/lib/copy";
 import { searchVessels } from "@/lib/gfw/adapters";
 import { GfwError } from "@/lib/gfw/http";
 import { formatCount, formatDateRangeUTC, formatDateTimeUTC, formatDateUTC, formatHours } from "@/lib/format";
@@ -32,7 +34,7 @@ export default function VesselsPage({ searchParams }: PageProps<"/vessels">) {
     <PageContainer>
       <PageHeader
         title="Kapal"
-        description="Daftar kapal yang terlihat di perairan Indonesia. Klik nama kapal untuk melihat profil dan riwayat kegiatannya."
+        description="Kapal yang terlihat di wilayah dan periode yang dipilih. Klik nama kapal untuk melihat profil dan riwayatnya."
       />
       <Suspense fallback={<StateView state="loading" title="Memuat daftar kapal…" />}>
         <VesselsContent searchParams={searchParams} />
@@ -66,8 +68,10 @@ async function VesselsContent({ searchParams }: { searchParams: PageProps<"/vess
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const since = typeof sp.since === "string" && sp.since.length <= 2000 ? sp.since : null;
   const regions = listRegions().filter((r) => r.analyzable);
-  const { filter } = parseFilter(sp, regions.map((r) => r.id));
+  const { filter, error } = parseFilter(sp, regions.map((r) => r.id));
   const region = regions.find((r) => r.id === filter.regionId) ?? null;
+  // Filter aktif ikut dibawa ke profil kapal, supaya riwayatnya memakai wilayah & periode yang sama.
+  const filterQuery = new URLSearchParams({ region: filter.regionId, from: filter.from, to: filter.to });
 
   return (
     <>
@@ -86,28 +90,38 @@ async function VesselsContent({ searchParams }: { searchParams: PageProps<"/vess
               maxLength={100}
               required
               aria-describedby="q-helper"
-              className="h-11 min-w-0 flex-1 rounded-input border border-border-control bg-surface px-3"
+              className="h-11 min-w-0 flex-1 border border-border-control bg-surface px-3"
             />
             <Button type="submit" icon={<Search className="size-4" aria-hidden />}>
               Cari
             </Button>
           </div>
           <p id="q-helper" className="text-caption text-ink-muted">
-            Minimal 3 huruf. Contoh: “BAHARI” atau MMSI 9 digit.
+            Minimal 3 huruf. Contoh: “BAHARI” atau MMSI 9 digit. Pencarian mencakup kapal di seluruh dunia, tidak hanya wilayah yang dipilih.
           </p>
+          {/* Filter tetap terbawa saat mencari, untuk tautan profil dan tombol kembali. */}
+          {[...filterQuery].map(([k, v]) => (
+            <input key={k} type="hidden" name={k} value={v} />
+          ))}
         </form>
       </Card>
       {q ? (
-        <Results q={q} since={since} />
+        <Results q={q} since={since} filterQuery={filterQuery} />
       ) : region ? (
         <>
-          <FilterBar
-            regions={regions.map((r) => ({ id: r.id, name: r.name }))}
-            applied={{ regionId: filter.regionId, from: filter.from, to: filter.to }}
-            defaults={(({ regionId, from, to }) => ({ regionId, from, to }))(defaultFilter(regions[0].id))}
-            maxDate={addDays(todayUtc(), -1)}
+          <DataNotes
+            notes={[
+              error ? { tone: "error", title: error } : null,
+              regionNote(region),
+              overlapsRecentDelay(filter)
+                ? {
+                    tone: "warning",
+                    title: "Data beberapa hari terakhir mungkin belum lengkap.",
+                    body: "Data AIS biasanya baru tersedia sekitar 4 hari setelah kejadian.",
+                  }
+                : null,
+            ]}
           />
-          <RegionNotice region={region} />
           <VesselList sp={sp} filter={filter} region={region} />
         </>
       ) : (
@@ -130,22 +144,12 @@ function VesselList({ sp, filter, region }: { sp: Record<string, string | string
   const profile = (id: string) => `/vessels/${id}?${new URLSearchParams(base)}`;
   const r = part.result?.payload;
   const rows = (r?.topVessels ?? []).slice(0, show).map((v, i) => ({ ...v, rank: i + 1 }));
+  const tabs = (Object.keys(LISTS) as ListKind[]).map((k) => ({ key: k, href: `/vessels?${new URLSearchParams({ ...base, list: k })}`, label: LISTS[k].tab }));
 
   return (
-    <Card>
-      <nav aria-label="Jenis daftar kapal" className="mb-4 inline-flex w-fit flex-wrap rounded-button border border-white/70 bg-white/50 p-1 shadow-[0_0_0_1px_var(--glass-edge)]">
-        {(Object.keys(LISTS) as ListKind[]).map((k) => (
-          <Link
-            key={k}
-            href={`/vessels?${new URLSearchParams({ ...base, list: k })}`}
-            aria-current={k === kind ? "page" : undefined}
-            scroll={false}
-            className={cn("inline-flex h-9 items-center rounded-input px-4", k === kind ? "bg-primary font-semibold text-inverse" : "text-ink hover:bg-surface-subtle")}
-          >
-            {LISTS[k].tab}
-          </Link>
-        ))}
-      </nav>
+    <>
+      <PageTabs label="Jenis daftar kapal" tabs={tabs} activeHref={tabs.find((t) => t.key === kind)?.href} />
+      <Card>
       <CardHeader
         title={def.title}
         description={`${region.name} · ${formatDateRangeUTC(filter.from, filter.to)} (${filter.days} hari)`}
@@ -173,9 +177,9 @@ function VesselList({ sp, filter, region }: { sp: Record<string, string | string
                 key: "name",
                 header: "Nama kapal",
                 cell: (v) => (
-                  <Link href={profile(v.vesselId)} className="font-medium whitespace-nowrap text-primary underline underline-offset-2">
+                  <TextLink href={profile(v.vesselId)} className="whitespace-nowrap">
                     {v.shipName ?? "Tanpa nama"}
-                  </Link>
+                  </TextLink>
                 ),
               },
               { key: "flag", header: "Bendera", cell: (v) => v.flag ?? <span className="text-ink-muted">Tidak diketahui</span> },
@@ -197,31 +201,35 @@ function VesselList({ sp, filter, region }: { sp: Record<string, string | string
             ]}
           />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="text-caption text-ink-muted">
+            <Text size="caption" tone="muted">
               Menampilkan {formatCount(rows.length)} teratas dari {formatCount(r.uniqueVesselIds)} kapal yang terlihat.
-            </p>
+            </Text>
             {show < Math.min(100, r.topVessels.length) ? (
-              <Link href={href({ show: String(show === PAGE ? 50 : 100) })} scroll={false} className="font-medium text-primary underline underline-offset-2">
+              <TextLink href={href({ show: String(show === PAGE ? 50 : 100) })} scroll={false}>
                 Tampilkan lebih banyak
-              </Link>
+              </TextLink>
             ) : null}
           </div>
-          <ProvenanceDetails provenance={part.result!.provenance} summary="Sumber data" />
         </div>
       )}
-    </Card>
+      </Card>
+      <PageSources guideHref="/dokumentasi/sumber-data" sources={[{ label: def.tab, provenance: part.result?.provenance }]}>
+        Data dari Global Fishing Watch. Satu kapal bisa punya lebih dari satu identitas AIS. {GLOSSARY.notViolation}
+      </PageSources>
+    </>
   );
 }
 
 type Candidate = { summary: IdentitySummary; key: string };
 
-async function Results({ q, since }: { q: string; since: string | null }) {
+async function Results({ q, since, filterQuery }: { q: string; since: string | null; filterQuery: URLSearchParams }) {
   const clear = (
-    <Link href="/vessels" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2">
+    <TextLink href={`/vessels?${filterQuery}`} className="inline-flex items-center gap-1">
       <X className="size-4" aria-hidden />
       Kembali ke daftar kapal
-    </Link>
+    </TextLink>
   );
+  const searchHref = (extra: Record<string, string> = {}) => `/vessels?${new URLSearchParams({ q, ...Object.fromEntries(filterQuery), ...extra })}`;
   if (q.length < 3) return <Banner tone="warning" title="Ketik minimal 3 huruf." />;
   let result: Awaited<ReturnType<typeof searchVessels>>;
   try {
@@ -257,9 +265,7 @@ async function Results({ q, since }: { q: string; since: string | null }) {
             header: "Nama kapal",
             cell: ({ summary: s }) => (
               <div className="min-w-[160px]">
-                <Link href={`/vessels/${s.primaryId}`} className="font-medium text-primary underline underline-offset-2">
-                  {s.primary?.shipname ?? "Tanpa nama"}
-                </Link>
+                <TextLink href={`/vessels/${s.primaryId}?${filterQuery}`}>{s.primary?.shipname ?? "Tanpa nama"}</TextLink>
                 {s.others.length > 0 ? <p className="text-caption text-ink-muted">Pernah memakai {s.others.length} identitas AIS lain</p> : null}
               </div>
             ),
@@ -290,23 +296,12 @@ async function Results({ q, since }: { q: string; since: string | null }) {
         ]}
       />
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        {since ? (
-          <Link href={`/vessels?q=${encodeURIComponent(q)}`} className="font-medium text-primary underline underline-offset-2">
-            Halaman pertama
-          </Link>
-        ) : null}
-        {result.since ? (
-          <Link
-            href={`/vessels?q=${encodeURIComponent(q)}&since=${encodeURIComponent(result.since)}`}
-            className="font-medium text-primary underline underline-offset-2"
-          >
-            Hasil berikutnya
-          </Link>
-        ) : null}
+        {since ? <TextLink href={searchHref()}>Halaman pertama</TextLink> : null}
+        {result.since ? <TextLink href={searchHref({ since: result.since })}>Hasil berikutnya</TextLink> : null}
       </div>
-      <p className="mt-3 text-caption text-ink-muted">
+      <Text size="caption" tone="muted" className="mt-3">
         Data dari Global Fishing Watch · diambil {formatDateTimeUTC(result.fetchedAt)}. Tanggal sinyal terakhir bukan posisi kapal saat ini.
-      </p>
+      </Text>
     </Card>
   );
 }

@@ -1,69 +1,157 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../";
 
 /*
- * Design tokens — Design System Indonesia Fishing Watch v1.0 (§3, §5, §13).
- * Tema light saja pada MVP; tidak ada dark dashboard.
+ * Design tokens — mengikuti DESIGN.md (seluruh aplikasi, bukan hanya landing).
+ * Tema gelap monokrom: hitam, putih bertingkat, satu aksen amber untuk data. Nama token dipertahankan
+ * agar komponen lama ikut berubah tanpa diubah satu per satu.
  */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Foundation & brand (§3.1) */
-  --color-canvas: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #eff5ef;
-  --color-ink: #172b22;
-  --color-ink-muted: #52645a;
-  --color-border: #dde6df;
-  --color-border-control: #7d9184;
-  --color-primary: #166534;
-  --color-primary-hover: #14532d;
-  --color-primary-soft: #eaf5eb;
-  --color-accent-lime: #b7e34b;
-  --color-accent-lime-ink: #23370a;
-  --color-inverse: #ffffff;
+  /* Foundation (DESIGN.md §2.1–2.3). Nilai solid setara putih beropasitas di atas hitam. */
+  --color-canvas: #000000;
+  --color-surface: #0a1218; /* surface alternatif */
+  --color-surface-subtle: #121a20; /* ≈ white/[0.06] di atas surface */
+  --color-ink: #ffffff;
+  --color-ink-muted: #b3b3b3; /* ≈ white/70, ≈ 10:1 */
+  --color-display: #c8ccd0; /* judul besar */
+  --color-border: #404040; /* ≈ white/25, dekoratif */
+  --color-border-control: #8c8c8c; /* ≈ white/55, ≥ 3:1 untuk kontrol */
+  /* Aksi = inversi putih/hitam (DESIGN.md §2.1). */
+  --color-primary: #ffffff;
+  --color-primary-hover: #c8ccd0;
+  --color-primary-soft: #1c2329; /* latar item terpilih */
+  --color-inverse: #000000;
+  /* Aksen data amber: hanya untuk penanda data/wilayah aktif, bukan tombol. */
+  --color-accent: #d08a3e;
+  --color-accent-lime: #d08a3e;
+  --color-accent-lime-ink: #000000;
 
-  /* Status semantik (§3.2): teks / background / border */
-  --color-success: #166534;
-  --color-success-bg: #edf7ed;
-  --color-success-border: #b9ddbd;
-  --color-info: #1d4ed8;
-  --color-info-bg: #eff6ff;
-  --color-info-border: #bfdbfe;
-  --color-warning: #854d0e;
-  --color-warning-bg: #fff8e6;
-  --color-warning-border: #ebcf8f;
-  --color-error: #b91c1c;
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-neutral: #52645a;
-  --color-neutral-bg: #f2f5f2;
-  --color-neutral-border: #dde6df;
+  /* Status semantik di atas latar gelap: teks / background / border */
+  --color-success: #6ee7a0;
+  --color-success-bg: #0c1f14;
+  --color-success-border: #1f5a36;
+  --color-info: #93c5fd;
+  --color-info-bg: #0b1626;
+  --color-info-border: #1e3a5f;
+  --color-warning: #e7a95e;
+  --color-warning-bg: #1f150a;
+  --color-warning-border: #6b4518;
+  --color-error: #f87171;
+  --color-error-bg: #220b0b;
+  --color-error-border: #6b1f1f;
+  --color-neutral: #b3b3b3;
+  --color-neutral-bg: #141414;
+  --color-neutral-border: #404040;
 
-  /* Palette data (§3.3) */
-  --color-data-fishing: #166534;
-  --color-data-presence: #0f766e;
-  --color-data-sar: #a16207;
-  --color-data-port: #1d4ed8;
-  --color-region-selected: #166534;
-  --color-region-other: #66796d;
-  --color-data-unknown: #64748b;
-  --color-data-compare: #52645a;
+  /* Palette data: ramp GFW versi terang agar terbaca di latar gelap. */
+  --color-data-fishing: #94c31d;
+  --color-data-presence: #22d3ee;
+  --color-data-sar: #f08a12;
+  --color-data-port: #60a5fa;
+  --color-region-selected: #d08a3e;
+  --color-region-other: #8c8c8c;
+  --color-data-unknown: #94a3b8;
+  --color-data-compare: #b3b3b3;
   /* Garis periode pembanding di grafik: #52645A (DS) gagal validasi pemisahan terhadap warna metrik
      (ΔE normal 6,8–14,3 < 15). #929292 lolos untuk ketiga metrik (ΔE ≥ 16,1; CVD ≥ 11,9; kontras ≥ 3:1). */
   --color-chart-compare: #929292;
-  --color-chart-grid: #e6ece7;
-  --ramp-fishing-1: #edf6ee;
-  --ramp-fishing-2: #cde9d1;
-  --ramp-fishing-3: #9bd3a6;
-  --ramp-fishing-4: #53ac6c;
-  --ramp-fishing-5: #278345;
-  --ramp-fishing-6: #166534;
+  --color-chart-grid: #262626;
+  --ramp-fishing-1: #1a2410;
+  --ramp-fishing-2: #4d6b1a;
+  --ramp-fishing-3: #6e9a1a;
+  --ramp-fishing-4: #94c31d;
+  --ramp-fishing-5: #bde51f;
+  --ramp-fishing-6: #e6ff4d;
+
+  /*
+   * Peta (§8). Satu-satunya sumber warna peta: komponen DOM memakainya lewat kelas Tailwind / var(),
+   * MapLibre membacanya saat runtime lewat src/components/map/map-tokens.ts (MapLibre tidak mengenal var()).
+   */
+  /* Basemap terang (§8.1) */
+  --map-light-sea: #eef4f1;
+  --map-light-land: #e0e9e1;
+  --map-light-region: #166534;
+  --map-light-outline: #172b22;
+  --map-light-arrow: #1f2937;
+  /* Basemap gelap (bawaan): label bawaan style gelap terlalu redup, jadi kontrasnya dinaikkan. */
+  --map-dark-sea: #121416;
+  --map-dark-land: #2a2c2e;
+  --map-dark-region: var(--color-accent); /* wilayah aktif = amber (DESIGN.md §2.1) */
+  --map-dark-outline: #ffffff;
+  --map-dark-label: #b4b8bc;
+  --map-dark-label-water: #6b7680;
+  --map-dark-arrow: #ffffff;
+  /* Warna sementara sel sebelum ramp dipasang, dan tepi titik lapisan kustom. */
+  --map-cell-placeholder: #cccccc;
+  --map-marker-stroke: #ffffff;
+
+  /*
+   * Ramp layer GFW di peta, 5 kelas. Dibangun di OKLCH (hue tetap, L 0,70→0,36; SAR 0,72→0,40) dan lolos validator
+   * palet ordinal terhadap --map-light-sea: monoton, jarak antar-kelas cukup, ujung terang ≥ 2:1. Ramp fishing DS
+   * di atas tidak dipakai di peta karena kelas terangnya 1,10:1 terhadap permukaan.
+   * Varian -dark untuk basemap gelap (titik bercahaya): arah dibalik, makin ramai makin terang; lolos validator
+   * ordinal terhadap --map-dark-sea (monoton, satu hue, ujung redup ≥ 2:1).
+   */
+  --ramp-map-fishing-1: #63b376;
+  --ramp-map-fishing-2: #48995d;
+  --ramp-map-fishing-3: #2c7f44;
+  --ramp-map-fishing-4: #06652d;
+  --ramp-map-fishing-5: #004d15;
+  --ramp-map-fishing-dark-1: #4d6b1a;
+  --ramp-map-fishing-dark-2: #6e9a1a;
+  --ramp-map-fishing-dark-3: #94c31d;
+  --ramp-map-fishing-dark-4: #bde51f;
+  --ramp-map-fishing-dark-5: #e6ff4d;
+  --ramp-map-presence-1: #49b3a3;
+  --ramp-map-presence-2: #279889;
+  --ramp-map-presence-3: #007e70;
+  --ramp-map-presence-4: #006558;
+  --ramp-map-presence-5: #004d41;
+  --ramp-map-presence-dark-1: #155e75;
+  --ramp-map-presence-dark-2: #0e7490;
+  --ramp-map-presence-dark-3: #0891b2;
+  --ramp-map-presence-dark-4: #22d3ee;
+  --ramp-map-presence-dark-5: #a5f3fc;
+  --ramp-map-sar-1: #d8953d;
+  --ramp-map-sar-2: #be7c1c;
+  --ramp-map-sar-3: #a46400;
+  --ramp-map-sar-4: #8a4c00;
+  --ramp-map-sar-5: #723500;
+  --ramp-map-sar-dark-1: #7a4210;
+  --ramp-map-sar-dark-2: #a3580c;
+  --ramp-map-sar-dark-3: #cc7008;
+  --ramp-map-sar-dark-4: #f08a12;
+  --ramp-map-sar-dark-5: #ffb347;
+
+  /* Ramp VIIRS satu hue (magenta) agar tidak tertukar dengan ramp GFW: gelap → terang di basemap gelap, sebaliknya di terang. */
+  --ramp-viirs-1: #f5c6ec;
+  --ramp-viirs-2: #e58ad6;
+  --ramp-viirs-3: #c94fb8;
+  --ramp-viirs-4: #a32796;
+  --ramp-viirs-5: #7a1670;
+  --ramp-viirs-6: #55104f;
+  --ramp-viirs-dark-1: #5b1a5e;
+  --ramp-viirs-dark-2: #86207f;
+  --ramp-viirs-dark-3: #b02a9c;
+  --ramp-viirs-dark-4: #d946b8;
+  --ramp-viirs-dark-5: #f07fd3;
+  --ramp-viirs-dark-6: #fbd3f1;
+
+  /* Tata letak peta (§6.2): panel kiri, drawer kanan, dan lebar minimum area peta saat dua panel terbuka. */
+  --map-panel-width: 280px;
+  --map-min-width: 600px;
+  --map-min-height: 520px;
+  --map-legend-width: 300px;
+  --drawer-width: 360px;
 
   /* Radius, spacing, shadow (§5) */
-  --radius-input: 8px;
-  --radius-button: 12px;
-  --radius-nav: 10px;
-  --radius-card: 16px;
+  /* DESIGN.md §5: semua sudut tajam. */
+  --radius-input: 0px;
+  --radius-button: 0px;
+  --radius-nav: 0px;
+  --radius-card: 0px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -76,27 +164,21 @@
   --sidebar-expanded: 232px;
   --sidebar-collapsed: 72px;
   --topbar-height: 64px;
-  --shadow-card: 0 1px 2px rgba(23, 43, 34, 0.04);
-  --shadow-overlay: 0 12px 32px rgba(23, 43, 34, 0.12);
-
-  /* Glassmorphism (revisi visual 13 Okt 2026). Opasitas dijaga agar teks muted tetap ≥ 4,5:1 di atas latar
-     tergelap. Latar halaman putih polos (permintaan pengguna); kaca tetap terasa di atas peta & konten yang di-scroll. Fallback solid bila blur tidak didukung / transparansi dikurangi. */
-  --glass-bg: rgba(255, 255, 255, 0.55);
-  --glass-bg-strong: rgba(255, 255, 255, 0.8);
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --glass-edge: rgba(22, 101, 52, 0.1);
-  --glass-blur: 18px;
-  --shadow-glass:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 1px var(--glass-edge), 0 12px 32px -14px rgba(15, 61, 46, 0.22),
-    0 2px 6px rgba(15, 61, 46, 0.05);
-  --shadow-glass-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(22, 101, 52, 0.22), 0 18px 40px -16px rgba(15, 61, 46, 0.3),
-    0 2px 6px rgba(15, 61, 46, 0.06);
+  /* DESIGN.md §6: tanpa bayangan dan tanpa glassmorphism. Kedalaman = border tipis + scrim gelap. */
+  --shadow-card: none;
+  --shadow-overlay: none;
+  --glass-bg: rgba(0, 0, 0, 0.75);
+  --glass-bg-strong: rgba(0, 0, 0, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.25);
+  --glass-edge: rgba(255, 255, 255, 0.25);
+  --shadow-glass: none;
+  --shadow-glass-hover: none;
 }
 
 /* Tailwind memetakan ke semantic variables — tidak memakai warna acak per halaman. */
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* DESIGN.md §3: satu keluarga font, Roboto Condensed (300/400/700). */
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-canvas: var(--color-canvas);
@@ -109,6 +191,8 @@
   --color-primary: var(--color-primary);
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-soft: var(--color-primary-soft);
+  --color-display: var(--color-display);
+  --color-accent: var(--color-accent);
   --color-lime: var(--color-accent-lime);
   --color-lime-ink: var(--color-accent-lime-ink);
   --color-inverse: var(--color-inverse);
@@ -135,6 +219,7 @@
   --color-data-port: var(--color-data-port);
   --color-chart-compare: var(--color-chart-compare);
   --color-chart-grid: var(--color-chart-grid);
+  --color-map-dark-sea: var(--map-dark-sea);
 
   --radius-input: var(--radius-input);
   --radius-button: var(--radius-button);
@@ -172,51 +257,42 @@ body {
   line-height: 22px;
 }
 
-/* Permukaan kaca: kartu & panel. */
+/*
+ * Permukaan panel (nama `glass` dipertahankan untuk kompatibilitas). DESIGN.md: tanpa blur dan bayangan;
+ * scrim hitam + border putih tipis.
+ */
 @utility glass {
   background-color: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-glass);
 }
 
-/* Kaca lebih pekat: navigasi, overlay di atas peta, dialog, tooltip. */
+/* Lebih pekat: navigasi, overlay di atas peta, dialog, tooltip. */
 @utility glass-strong {
   background-color: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
   border-color: var(--glass-border);
-  box-shadow: var(--shadow-glass);
 }
 
-/* Elemen kaca interaktif (kartu tautan): sedikit terangkat saat hover/fokus. */
+/* Sembunyikan scrollbar sepenuhnya (tetap dapat di-scroll via mousewheel/touch/keyboard) */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Kartu tautan interaktif: hover = inversi halus, tanpa melompat (DESIGN.md §7). */
 @utility glass-hover {
   transition:
-    box-shadow 160ms ease,
-    transform 160ms ease,
-    background-color 160ms ease;
+    background-color 150ms ease,
+    border-color 150ms ease;
   &:hover,
   &:focus-visible {
-    background-color: var(--glass-bg-strong);
-    box-shadow: var(--shadow-glass-hover);
-    transform: translateY(-2px);
+    background-color: var(--color-surface-subtle);
+    border-color: var(--color-ink);
   }
 }
 
-/* Fallback: tanpa dukungan blur, transparansi dikurangi, mode kontras tinggi, atau cetak → permukaan solid. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root {
-    --glass-bg: #ffffff;
-    --glass-bg-strong: #ffffff;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass-bg: #ffffff;
-    --glass-bg-strong: #ffffff;
-  }
-}
 @media (forced-colors: active) {
   .glass,
   .glass-strong {
@@ -261,15 +337,54 @@ body {
 }
 .ifw-map-tooltip .maplibregl-popup-content {
   background: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
-  backdrop-filter: blur(16px) saturate(170%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-input);
   box-shadow: var(--shadow-overlay);
   color: var(--color-ink);
-  font: 12px/18px var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  padding: 6px 10px;
+  @apply px-2.5 py-1.5 font-sans text-caption;
 }
 .ifw-map-tooltip .maplibregl-popup-content span {
   color: var(--color-ink-muted);
+}
+
+/*
+ * Scrollbar tema gelap minimalis:
+ * Menghilangkan tombol panah default Windows dan membuat thumb ramping transparan.
+ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+/*
+ * Override browser autofill (Chrome/Edge dark mode default #1c2432).
+ * Memastikan warna latar input tetap presisi #080808 saat autofill aktif.
+ */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #080808 inset !important;
+  box-shadow: 0 0 0 1000px #080808 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  transition: background-color 99999s ease-in-out 0s !important;
 }

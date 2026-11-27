@@ -9,7 +9,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateView } from "@/components/ui/StateView";
-import { requireUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { formatDateTimeUTC } from "@/lib/format";
 import { listArticles } from "@/lib/cms/articles";
 import { ARTICLE_CATEGORY_LABELS } from "@/lib/cms/types";
@@ -44,9 +44,9 @@ const TERMS: Array<[string, string]> = [
 ];
 
 async function Content() {
-  const user = await requireUser();
+  const user = await getCurrentUser();
   // Kelompok "Kelola" (CMS) hanya untuk Admin, sama seperti sidebar.
-  const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || user.role === "admin");
+  const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === "admin");
   const visibleGroups = NAV_GROUPS.filter((group) => visibleItems.some((item) => item.group === group.key));
   const publishedArticles = listArticles({ status: "published" });
   const viirsPeriod = `${monthLabel(viirsMeta.dateRange.start.slice(0, 7))} – ${monthLabel(viirsMeta.dateRange.end.slice(0, 7))}`;

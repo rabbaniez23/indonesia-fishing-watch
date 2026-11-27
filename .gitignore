@@ -51,3 +51,10 @@ next-env.d.ts
 
 # worker MapLibre disalin otomatis (predev/prebuild)
 /public/vendor/
+
+# AI agents & tooling lokal
+.agents/
+.claude/
+.design/
+.taste-skill/
+skills-lock.json

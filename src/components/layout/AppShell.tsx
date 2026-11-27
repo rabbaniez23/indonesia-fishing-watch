@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BookOpen, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, Waves, X } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
+import { IfwLogo, UpiMark } from "@/components/brand/BrandMarks";
+import { GlobalFilter, type GlobalFilterData } from "@/components/filters/GlobalFilter";
+import { PageTabs } from "@/components/ui/PageTabs";
 import { cn } from "@/lib/cn";
-import { NAV_GROUPS, NAV_ITEMS, findNavItem, type NavItem } from "./nav-items";
+import { NAV_GROUPS, NAV_ITEMS, activeSidebarHref, breadcrumb, findNavItem, navHref, sectionTabs, sidebarItems } from "./nav-items";
 
 type SidebarMode = "auto" | "expanded" | "collapsed";
 
@@ -14,28 +17,54 @@ type AppShellProps = {
   isAdmin?: boolean;
   /** Slot akun di topbar (diisi setelah autentikasi tersedia). */
   account?: ReactNode;
+  /** Data filter global; tampil hanya di halaman yang ditandai `filter` di nav-items. */
+  filter?: GlobalFilterData | null;
 };
 
+/** Lebar sidebar dari token `--sidebar-collapsed` / `--sidebar-expanded` (globals.css). */
+const WIDTH: Record<SidebarMode, string> = {
+  auto: "w-(--sidebar-collapsed) xl:w-(--sidebar-expanded)",
+  expanded: "w-(--sidebar-expanded)",
+  collapsed: "w-(--sidebar-collapsed)",
+};
+const OFFSET: Record<SidebarMode, string> = {
+  auto: "lg:pl-(--sidebar-collapsed) xl:pl-(--sidebar-expanded)",
+  expanded: "lg:pl-(--sidebar-expanded)",
+  collapsed: "lg:pl-(--sidebar-collapsed)",
+};
+/** Tampilan isi sidebar per mode, lewat CSS (bukan JS) supaya tidak bergeser saat hidrasi. "drawer" = menu mobile. */
+type ContentMode = SidebarMode | "drawer";
+const LABEL: Record<ContentMode, string> = { auto: "hidden xl:inline", expanded: "inline", collapsed: "hidden", drawer: "inline" };
+const HEADING: Record<ContentMode, string> = { auto: "hidden xl:flex", expanded: "flex", collapsed: "hidden", drawer: "flex" };
+/** Logo lengkap (IFW + nama + logo UPI) saat sidebar lebar; hanya "IFW" saat ikon saja. */
+const BRAND_FULL: Record<ContentMode, string> = { auto: "hidden xl:flex", expanded: "flex", collapsed: "hidden", drawer: "flex" };
+const BRAND_COMPACT: Record<ContentMode, string> = { auto: "flex xl:hidden", expanded: "hidden", collapsed: "flex", drawer: "hidden" };
+const DIVIDER: Record<ContentMode, string> = { auto: "block xl:hidden", expanded: "hidden", collapsed: "block", drawer: "hidden" };
+
 /**
- * Shell aplikasi (DS §6.1, §6.2):
- * - >= 1280px: sidebar expanded 232px (collapsed default di halaman Peta)
- * - 1024–1279px: sidebar collapsed 72px
- * - < 1024px: navigasi lewat drawer dari tombol menu
+ * Shell aplikasi (DESIGN.md §13.1):
+ * - Sidebar ±9 menu tanpa lipatan; Panduan dan Kelola masing-masing satu menu, halamannya jadi sub-tab di bawah topbar.
+ * - Topbar: jejak lokasi (bukan judul ganda), filter global wilayah & periode, akun.
+ * - >= 1280px: sidebar lebar (ikon saja di Peta); 1024–1279px: ikon saja; < 1024px: drawer.
+ *   Pilihan lebar/ciut disimpan di peramban; Peta punya pilihan sendiri karena butuh ruang.
  */
-export function AppShell({ children, isAdmin = false, account }: AppShellProps) {
+export function AppShell({ children, isAdmin = false, account, filter }: AppShellProps) {
   const pathname = usePathname();
   const isMap = pathname === "/map" || pathname.startsWith("/map/");
-  const [preference, setPreference] = useState<SidebarMode | null>(null);
+  const [stored, setStored] = useStoredMode();
+  const [mapMode, setMapMode] = useState<SidebarMode>("collapsed");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const mode: SidebarMode = preference ?? (isMap ? "collapsed" : "auto");
-  const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const mode: SidebarMode = isMap ? mapMode : (stored ?? "auto");
   const current = findNavItem(pathname);
+  const section = sectionTabs(pathname, NAV_ITEMS, isAdmin);
 
   const isWide = useMediaQuery("(min-width: 1280px)");
   const visuallyExpanded = mode === "expanded" || (mode === "auto" && isWide);
 
   function toggleSidebar() {
-    setPreference(visuallyExpanded ? "collapsed" : "expanded");
+    const next: SidebarMode = visuallyExpanded ? "collapsed" : "expanded";
+    if (isMap) setMapMode(next);
+    else setStored(next);
   }
 
   return (
@@ -49,54 +78,30 @@ export function AppShell({ children, isAdmin = false, account }: AppShellProps) 
 
       {/* Sidebar desktop */}
       <aside
-        className={cn(
-          "glass-strong fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-150 lg:flex",
-          mode === "auto" && "w-[72px] xl:w-[232px]",
-          mode === "expanded" && "w-[232px]",
-          mode === "collapsed" && "w-[72px]",
-        )}
+        aria-label="Menu"
+        className={cn("glass-strong fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-150 lg:flex", WIDTH[mode])}
         data-mode={mode}
       >
-        <SidebarContents
-          items={items}
-          pathname={pathname}
-          labelClass={mode === "auto" ? "hidden xl:inline" : mode === "expanded" ? "inline" : "hidden"}
-          // Lipatan kelompok hanya berlaku saat label terlihat; mode ikon selalu menampilkan semua menu.
-          foldClass={mode === "auto" ? "xl:hidden" : mode === "expanded" ? "hidden" : ""}
-          dividerClass={mode === "auto" ? "block xl:hidden" : mode === "expanded" ? "hidden" : "block"}
-          collapsedTooltip={mode !== "expanded"}
-          footerSlot={
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={visuallyExpanded ? "Ciutkan menu" : "Perluas menu"}
-              className="flex h-11 w-full items-center gap-3 rounded-nav px-3 text-ink-muted hover:bg-surface-subtle hover:text-ink"
-            >
-              {mode === "collapsed" ? (
-                <PanelLeftOpen className="size-5 shrink-0" aria-hidden />
-              ) : (
-                <PanelLeftClose className="size-5 shrink-0" aria-hidden />
-              )}
-              <span className={cn(mode === "auto" ? "hidden xl:inline" : mode === "expanded" ? "inline" : "hidden")}>
-                Ciutkan menu
-              </span>
-            </button>
-          }
-        />
+        <SidebarContents isAdmin={isAdmin} pathname={pathname} mode={mode} tooltips={!visuallyExpanded} />
+        <div className="border-t border-border p-3">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={visuallyExpanded ? "Ciutkan menu" : "Perluas menu"}
+            aria-expanded={visuallyExpanded}
+            className="flex h-11 w-full items-center gap-3 rounded-nav px-3 text-ink-muted hover:bg-surface-subtle hover:text-ink"
+          >
+            {visuallyExpanded ? <PanelLeftClose className="size-5 shrink-0" aria-hidden /> : <PanelLeftOpen className="size-5 shrink-0" aria-hidden />}
+            <span className={LABEL[mode]}>Ciutkan menu</span>
+          </button>
+        </div>
       </aside>
 
       {/* Drawer navigasi tablet/mobile */}
-      <MobileNav open={drawerOpen} onClose={() => setDrawerOpen(false)} items={items} pathname={pathname} />
+      <MobileNav open={drawerOpen} onClose={() => setDrawerOpen(false)} isAdmin={isAdmin} pathname={pathname} />
 
-      <div
-        className={cn(
-          "flex min-h-dvh min-w-0 flex-col transition-[padding] duration-150",
-          mode === "auto" && "lg:pl-[72px] xl:pl-[232px]",
-          mode === "expanded" && "lg:pl-[232px]",
-          mode === "collapsed" && "lg:pl-[72px]",
-        )}
-      >
-        <header className="glass-strong sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b px-4 md:px-6 lg:px-8">
+      <div className={cn("flex min-h-dvh min-w-0 flex-col transition-[padding] duration-150", OFFSET[mode])}>
+        <header className="glass-strong sticky top-0 z-30 flex h-(--topbar-height) shrink-0 items-center gap-3 border-b px-4 md:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -106,20 +111,20 @@ export function AppShell({ children, isAdmin = false, account }: AppShellProps) 
           >
             <Menu className="size-5" aria-hidden />
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-card-title font-semibold">{current?.title ?? "Indonesia Fishing Watch"}</p>
-            <p className="truncate text-caption text-ink-muted">Perairan Indonesia</p>
-          </div>
-          <Link
-            href="/dokumentasi"
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-button px-3 text-ink-muted hover:bg-surface-subtle hover:text-ink"
-          >
-            <BookOpen className="size-5" aria-hidden />
-            <span className="hidden sm:inline">Dokumentasi</span>
-            <span className="sr-only sm:hidden">Dokumentasi</span>
-          </Link>
+          <Breadcrumb pathname={pathname} />
+          {filter && current?.filter ? <GlobalFilter {...filter} maxDays={current.filter.maxDays} /> : null}
           {account}
         </header>
+        {section ? (
+          <div className="sticky top-(--topbar-height) z-20 border-b border-border bg-canvas px-4 md:px-6 lg:px-8">
+            <PageTabs
+              label={`Bagian ${section.section.label}`}
+              tabs={section.tabs.map((t) => ({ href: t.href, label: t.label }))}
+              activeHref={current?.href}
+              bordered={false}
+            />
+          </div>
+        ) : null}
         <main id="konten-utama" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {children}
         </main>
@@ -128,138 +133,180 @@ export function AppShell({ children, isAdmin = false, account }: AppShellProps) 
   );
 }
 
+/** Jejak lokasi "Kelompok / Menu / Detail". Judul besar ada di halaman, jadi topbar tidak mengulanginya. */
+function Breadcrumb({ pathname }: { pathname: string }) {
+  const searchParams = useSearchParams();
+  const crumb = breadcrumb(pathname);
+  if (!crumb) {
+    return <p className="min-w-0 flex-1 truncate font-bold tracking-wide uppercase">Indonesia Fishing Watch</p>;
+  }
+  const { group, item, detail } = crumb;
+  const sep = <ChevronRight className="size-3.5 shrink-0 text-ink-muted/50" aria-hidden />;
+  return (
+    <nav aria-label="Lokasi halaman" className="min-w-0 flex-1">
+      <ol className="flex min-w-0 items-center gap-2 tracking-wide uppercase">
+        <li className="hidden shrink-0 items-center gap-2 text-caption font-bold tracking-[0.14em] text-ink-muted/70 sm:flex">
+          {group}
+          {sep}
+        </li>
+        {detail ? (
+          <>
+            <li className="flex min-w-0 items-center gap-2">
+              <Link href={navHref(item, searchParams)} className="truncate text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline">
+                {item.label}
+              </Link>
+              {sep}
+            </li>
+            <li aria-current="page" className="shrink-0 font-bold text-ink">
+              Detail
+            </li>
+          </>
+        ) : (
+          <li aria-current="page" className="truncate font-bold text-ink">
+            {item.label}
+          </li>
+        )}
+      </ol>
+    </nav>
+  );
+}
+
+type NavEntry = { href: string; label: string; icon: LucideIcon };
+type Tip = { label: string; top: number };
+
 function SidebarContents({
-  items,
+  isAdmin,
   pathname,
-  labelClass,
-  foldClass,
-  dividerClass,
-  collapsedTooltip,
-  footerSlot,
+  mode,
+  tooltips,
   onNavigate,
 }: {
-  items: NavItem[];
+  isAdmin: boolean;
   pathname: string;
-  labelClass: string;
-  /** Kelas untuk menyembunyikan isi kelompok yang dilipat. */
-  foldClass: string;
-  /** Kelas garis pemisah pengganti judul kelompok saat hanya ikon. */
-  dividerClass: string;
-  collapsedTooltip: boolean;
-  footerSlot?: ReactNode;
+  mode: ContentMode;
+  /** Sidebar sedang ikon saja: nama menu muncul sebagai tooltip saat hover/fokus. */
+  tooltips: boolean;
   onNavigate?: () => void;
 }) {
-  const footer = items.filter((item) => item.group === "footer");
-  const activeHref = findNavItem(pathname)?.href;
-  const activeGroup = items.find((item) => item.href === activeHref)?.group;
-  // Bawaan: hanya kelompok halaman aktif yang terbuka agar sidebar ringkas; kelompok lain dibuka dengan klik judulnya
-  // (pilihan bertahan selama sesi).
-  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const labelClass = LABEL[mode];
+  const searchParams = useSearchParams();
+  const { main, sections } = sidebarItems(NAV_ITEMS, isAdmin);
+  const activeHref = activeSidebarHref(pathname);
+  const homeHref = navHref({ href: "/overview", readsFilter: true }, searchParams);
+  // Tooltip memakai posisi fixed: di dalam <nav overflow-y-auto> tooltip absolut akan terpotong.
+  const [tip, setTip] = useState<Tip | null>(null);
+  const tipHandlers = tooltips
+    ? {
+        show: (label: string, el: HTMLElement) => {
+          const r = el.getBoundingClientRect();
+          setTip({ label, top: r.top + r.height / 2 });
+        },
+        hide: () => setTip(null),
+      }
+    : undefined;
+
+  const link = (entry: NavEntry, active: boolean) => (
+    <NavLink key={entry.href} entry={entry} active={active} labelClass={labelClass} tip={tipHandlers} onNavigate={onNavigate} />
+  );
+
   return (
     <>
-      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-4">
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-button bg-primary-soft text-primary">
-          <Waves className="size-5" aria-hidden />
-        </span>
-        <span className={cn("min-w-0", labelClass)}>
-          {/* Nama panjang: boleh dua baris agar tidak terpotong di sidebar 232px. */}
-          <span className="block text-body leading-5 font-semibold text-balance">Indonesia Fishing Watch</span>
-        </span>
+      {/* Logo sama dengan landing (BrandMarks). Hanya logo IFW yang jadi tautan; logo UPI identitas institusi. */}
+      <div className="flex h-(--topbar-height) shrink-0 items-center border-b border-border">
+        <div className={cn("w-full items-center justify-between gap-2 pr-14 pl-4 lg:pr-4", BRAND_FULL[mode])}>
+          <Link
+            href={homeHref}
+            onClick={onNavigate}
+            aria-label="Indonesia Fishing Watch, ke Ringkasan"
+            className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <IfwLogo />
+          </Link>
+          <UpiMark size={32} showName={false} />
+        </div>
+        <div className={cn("w-full items-center justify-center", BRAND_COMPACT[mode])}>
+          <Link
+            href={homeHref}
+            onClick={onNavigate}
+            aria-label="Indonesia Fishing Watch, ke Ringkasan"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <IfwLogo compact />
+          </Link>
+        </div>
       </div>
-      <nav aria-label="Navigasi utama" className="flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto p-3">
+      <nav aria-label="Navigasi utama" onScroll={() => setTip(null)} className="no-scrollbar flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto p-3">
         <div className="flex flex-col gap-2">
-          {NAV_GROUPS.map((group, gi) => {
-            const groupItems = items.filter((item) => item.group === group.key);
+          {NAV_GROUPS.map((group) => {
+            const groupItems = main.filter((item) => item.group === group.key);
             if (!groupItems.length) return null;
-            const open = group.key === activeGroup || !!opened[group.key];
-            const listId = `menu-${group.key}`;
             return (
-              <div key={group.key} className="flex flex-col gap-1">
-                {gi > 0 ? <span aria-hidden className={cn("mx-2 my-1 border-t border-border", dividerClass)} /> : null}
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-controls={listId}
-                  // Kelompok halaman aktif selalu terbuka; klik judulnya tidak melipat.
-                  onClick={() => group.key !== activeGroup && setOpened((o) => ({ ...o, [group.key]: !open }))}
-                  className={cn(
-                    "h-8 items-center justify-between rounded-nav px-3 text-caption font-semibold tracking-wide text-ink-muted uppercase hover:text-ink",
-                    labelClass === "inline" ? "flex" : labelClass === "hidden" ? "hidden" : "hidden xl:flex",
-                  )}
-                >
+              <div key={group.key} className="group/nav flex flex-col gap-1">
+                <span aria-hidden className={cn("mx-2 my-1 border-t border-border group-first/nav:hidden!", DIVIDER[mode])} />
+                <p aria-hidden className={cn("h-8 items-center px-3 text-caption font-bold tracking-[0.14em] text-ink-muted uppercase", HEADING[mode])}>
                   {group.label}
-                  <ChevronDown className={cn("size-4 transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
-                </button>
-                <ul id={listId} aria-label={group.label} className={cn("flex flex-col gap-1", !open && foldClass)}>
-                  {groupItems.map((item) => (
-                    <NavLink
-                      key={item.href}
-                      item={item}
-                      active={item.href === activeHref}
-                      labelClass={labelClass}
-                      tooltip={collapsedTooltip}
-                      onNavigate={onNavigate}
-                    />
-                  ))}
+                </p>
+                <ul aria-label={group.label} className="flex flex-col gap-1">
+                  {groupItems.map((item) => link({ href: navHref(item, searchParams), label: item.label, icon: item.icon }, item.href === activeHref))}
                 </ul>
               </div>
             );
           })}
         </div>
-        <ul className="flex flex-col gap-1 border-t border-border pt-3">
-          {footer.map((item) => (
-            <NavLink key={item.href} item={item} active={item.href === activeHref} labelClass={labelClass} tooltip={collapsedTooltip} onNavigate={onNavigate} />
-          ))}
-          {footerSlot ? <li>{footerSlot}</li> : null}
-        </ul>
+        {sections.length > 0 ? (
+          <ul aria-label="Bantuan dan pengelolaan" className="flex flex-col gap-1 border-t border-border pt-3">
+            {sections.map((s) => link(s, s.href === activeHref))}
+          </ul>
+        ) : null}
       </nav>
+      {tooltips && tip ? (
+        <span
+          aria-hidden
+          style={{ top: tip.top }}
+          className="pointer-events-none fixed left-[calc(var(--sidebar-collapsed)+8px)] z-50 -translate-y-1/2 bg-ink px-2 py-1 text-caption font-bold tracking-wide whitespace-nowrap text-inverse uppercase"
+        >
+          {tip.label}
+        </span>
+      ) : null}
     </>
   );
 }
 
 function NavLink({
-  item,
+  entry,
   active,
   labelClass,
-  tooltip,
+  tip,
   onNavigate,
 }: {
-  item: NavItem;
+  entry: NavEntry;
   active: boolean;
   labelClass: string;
-  tooltip: boolean;
+  tip?: { show: (label: string, el: HTMLElement) => void; hide: () => void };
   onNavigate?: () => void;
 }) {
-  const Icon = item.icon;
+  const Icon = entry.icon;
   return (
-    <li className="group relative">
+    <li>
       <Link
-        href={item.href}
-        aria-label={item.label}
+        href={entry.href}
+        aria-label={entry.label}
         aria-current={active ? "page" : undefined}
         onClick={onNavigate}
+        onMouseEnter={tip ? (e) => tip.show(entry.label, e.currentTarget) : undefined}
+        onFocus={tip ? (e) => tip.show(entry.label, e.currentTarget) : undefined}
+        onMouseLeave={tip?.hide}
+        onBlur={tip?.hide}
         className={cn(
           "relative flex h-11 items-center gap-3 rounded-nav px-3 transition-colors duration-150",
           active
-            ? "bg-primary-soft font-semibold text-primary before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+            ? "bg-primary-soft font-bold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:bg-accent"
             : "text-ink-muted hover:bg-surface-subtle hover:text-ink",
         )}
       >
         <Icon className="size-5 shrink-0" aria-hidden />
-        <span className={cn("truncate", labelClass)}>{item.label}</span>
+        <span className={cn("truncate", labelClass)}>{entry.label}</span>
       </Link>
-      {tooltip ? (
-        <span
-          role="presentation"
-          className={cn(
-            "pointer-events-none absolute top-1/2 left-full z-50 ml-2 hidden -translate-y-1/2 rounded-input bg-ink px-2 py-1 text-caption whitespace-nowrap text-inverse shadow-overlay",
-            "group-hover:block group-focus-within:block",
-            labelClass.includes("xl:inline") && "xl:!hidden",
-          )}
-        >
-          {item.label}
-        </span>
-      ) : null}
     </li>
   );
 }
@@ -267,12 +314,12 @@ function NavLink({
 function MobileNav({
   open,
   onClose,
-  items,
+  isAdmin,
   pathname,
 }: {
   open: boolean;
   onClose: () => void;
-  items: NavItem[];
+  isAdmin: boolean;
   pathname: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -304,10 +351,10 @@ function MobileNav({
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
-      className="m-0 h-dvh max-h-dvh w-[min(300px,calc(100vw-48px))] max-w-none glass-strong border-r p-0 text-ink backdrop:bg-ink/30 backdrop:backdrop-blur-sm lg:hidden"
+      className="m-0 h-dvh max-h-dvh w-[min(300px,calc(100vw-48px))] max-w-none glass-strong border-r p-0 text-ink backdrop:bg-ink/30 lg:hidden"
     >
       <div className="relative flex h-full flex-col">
-        <SidebarContents items={items} pathname={pathname} labelClass="inline" foldClass="hidden" dividerClass="hidden" collapsedTooltip={false} onNavigate={onClose} />
+        <SidebarContents isAdmin={isAdmin} pathname={pathname} mode="drawer" tooltips={false} onNavigate={onClose} />
         <button
           type="button"
           onClick={onClose}
@@ -319,6 +366,44 @@ function MobileNav({
       </div>
     </dialog>
   );
+}
+
+const MODE_KEY = "ifw:sidebar";
+const MODE_EVENT = "ifw:sidebar-change";
+/** Cadangan di memori bila localStorage tidak bisa dipakai (mode privat, situs diblokir). */
+let memoryMode: SidebarMode | null = null;
+
+/** Pilihan lebar/ciut sidebar per peramban. Tanpa akses penyimpanan (mode privat), jatuh ke bawaan. */
+function useStoredMode(): [SidebarMode | null, (mode: SidebarMode) => void] {
+  const value = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("storage", onChange);
+      window.addEventListener(MODE_EVENT, onChange);
+      return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(MODE_EVENT, onChange);
+      };
+    },
+    () => {
+      try {
+        const v = window.localStorage.getItem(MODE_KEY);
+        return v === "expanded" || v === "collapsed" ? v : memoryMode;
+      } catch {
+        return memoryMode;
+      }
+    },
+    () => null,
+  );
+  function set(mode: SidebarMode) {
+    memoryMode = mode;
+    try {
+      window.localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      // Penyimpanan tidak tersedia: pilihan tetap berlaku dari memori sampai halaman dimuat ulang.
+    }
+    window.dispatchEvent(new Event(MODE_EVENT));
+  }
+  return [value, set];
 }
 
 function useMediaQuery(query: string): boolean {

@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import Link from "next/link";
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap, MapMouseEvent, Popup } from "maplibre-gl";
 import metaJson from "@/data/oseanografi/meta.json";
 import { arrowFeatures, arrowIcon, corners, dense, renderImage } from "@/components/oseanografi/raster";
+import { RangeField, SelectField } from "@/components/ui/Field";
+import { Text } from "@/components/ui/Text";
+import { TextLink } from "@/components/ui/TextLink";
 import { formatLatLon } from "@/lib/format";
 import { GROUP_LABEL, MONTH_LONG, VAR_STYLE, fmtVar, type OceanGroup } from "@/lib/oseanografi/format";
 import { dominantMonth, oceanFrame } from "@/lib/oseanografi/month";
 import type { OceanGrid, OceanMeta, OceanVarKey, OceanVarMeta } from "@/lib/oseanografi/types";
+import { basemapColors, type MapTheme } from "./map-tokens";
+import { RampSwatch } from "./map-ui";
 
 /**
  * Lapisan laut (Copernicus Marine) di menu Peta: satu variabel oseanografi sebagai raster 0,25° di bawah sel GFW dan
@@ -24,8 +28,6 @@ const SOURCE = "peta-laut";
 const LAYER = "peta-laut-raster";
 const ARROWS = "peta-laut-arrows";
 const ICON = "peta-laut-arrow";
-
-type Theme = "dark" | "light";
 
 export function parseOceanParam(value: string | null): OceanVarKey | null {
   return OCEAN_VARIABLES.find((v) => v.key === value)?.key ?? null;
@@ -48,7 +50,7 @@ type OverlayArgs = {
   mapRef: RefObject<MapLibreMap | null>;
   popupRef: RefObject<Popup | null>;
   mapReady: boolean;
-  theme: Theme;
+  theme: MapTheme;
   /** null = lapisan laut mati. */
   selection: OceanVarKey | null;
   filter: { from: string; to: string };
@@ -57,7 +59,7 @@ type OverlayArgs = {
 };
 
 /** Di basemap gelap kecerahan raster dibatasi agar titik GFW (hijau-kuning menyala) tetap paling menonjol. */
-const BRIGHTNESS_MAX: Record<Theme, number> = { dark: 0.72, light: 1 };
+const BRIGHTNESS_MAX: Record<MapTheme, number> = { dark: 0.72, light: 1 };
 
 export function useOceanOverlay({ mapRef, popupRef, mapReady, theme, selection, filter, opacity }: OverlayArgs) {
   const [grids, setGrids] = useState<Partial<Record<OceanVarKey, OceanGrid | "error">>>({});
@@ -134,7 +136,7 @@ export function useOceanOverlay({ mapRef, popupRef, mapReady, theme, selection, 
             "icon-allow-overlap": true,
             "icon-ignore-placement": true,
           },
-          paint: { "icon-color": theme === "dark" ? "#ffffff" : "#1f2937", "icon-opacity": Math.min(0.8, opacity + 0.15) },
+          paint: { "icon-color": basemapColors(theme).arrow, "icon-opacity": Math.min(0.8, opacity + 0.15) },
         },
         before,
       );
@@ -213,15 +215,7 @@ export function OceanLayerControl({
   const { status, grid, meta: v, frameLabel } = overlay;
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor="lapisan-laut" className="font-medium">
-        Lapisan laut (Copernicus Marine)
-      </label>
-      <select
-        id="lapisan-laut"
-        value={selection ?? ""}
-        onChange={(e) => onChange(parseOceanParam(e.target.value))}
-        className="h-11 rounded-input border border-border-control bg-surface px-3 text-ink"
-      >
+      <SelectField label="Lapisan laut (Copernicus Marine)" value={selection ?? ""} onChange={(e) => onChange(parseOceanParam(e.target.value))}>
         <option value="">Tidak ada</option>
         {groups.map(({ g, items }) =>
           items.length ? (
@@ -234,14 +228,14 @@ export function OceanLayerControl({
             </optgroup>
           ) : null,
         )}
-      </select>
+      </SelectField>
       {selection && v ? (
-        <div className="flex flex-col gap-2 pl-1 text-caption text-ink-muted">
+        <Text as="div" size="caption" tone="muted" className="flex flex-col gap-2 pl-1">
           {status === "loading" ? <p role="status">Memuat data laut…</p> : null}
           {status === "error" ? (
-            <p className="text-error" role="status">
+            <Text size="caption" tone="error" role="status">
               Data laut gagal dimuat.
-            </p>
+            </Text>
           ) : null}
           {status === "ready" && grid ? (
             <>
@@ -249,29 +243,23 @@ export function OceanLayerControl({
                 {v.label} · {frameLabel}
               </p>
               <OceanLegend grid={grid} meta={v} />
-              <label htmlFor="opacity-laut" className="mt-1 font-medium text-ink">
-                Kepekatan lapisan laut: {Math.round(opacity * 100)}%
-              </label>
-              <input
-                id="opacity-laut"
-                type="range"
+              <RangeField
+                label="Kepekatan lapisan laut"
                 min={0.2}
                 max={1}
                 step={0.05}
                 value={opacity}
-                onChange={(e) => onOpacityChange(Number(e.target.value))}
-                className="h-11 accent-[var(--color-primary)]"
+                onValueChange={onOpacityChange}
+                className="mt-1"
               />
             </>
           ) : null}
           <p>
             Bulan <strong className="font-medium text-ink">mengikuti filter periode</strong> (bulan yang paling banyak tercakup). Digambar di bawah
             titik kapal; nilai muncul saat kursor di laut tanpa titik.{" "}
-            <Link href={`/oseanografi?var=${selection}`} className="font-medium text-primary underline underline-offset-2">
-              Pelajari di menu Oseanografi
-            </Link>
+            <TextLink href={`/oseanografi?var=${selection}`}>Pelajari di menu Oseanografi</TextLink>
           </p>
-        </div>
+        </Text>
       ) : null}
     </div>
   );
@@ -284,7 +272,7 @@ function OceanLegend({ grid, meta: v }: { grid: OceanGrid; meta: OceanVarMeta })
   );
   return (
     <div className="flex flex-col gap-1">
-      <span aria-hidden className="h-2.5 w-full rounded-[3px]" style={{ background: `linear-gradient(90deg, ${ramp.join(", ")})` }} />
+      <RampSwatch colors={ramp} mode="full" className="h-2.5 w-full" />
       <span className="flex justify-between tabular">
         {ticks.map((t, i) => (
           <span key={i}>{fmtVar(v.key, t, grid.log ? 2 : Math.min(VAR_STYLE[v.key].digits, 2))}</span>

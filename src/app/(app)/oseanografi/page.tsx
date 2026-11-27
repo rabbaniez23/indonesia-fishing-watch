@@ -1,38 +1,43 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { LearnSection } from "@/components/oseanografi/LearnSection";
 import { OceanMap } from "@/components/oseanografi/OceanMap";
 import { LinkSection, SeasonalSection, TrendSection } from "@/components/oseanografi/OceanSections";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { DataNotes } from "@/components/ui/DataNotes";
+import { ForResearchers } from "@/components/ui/ForResearchers";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSources } from "@/components/ui/PageSources";
+import { PageTabs } from "@/components/ui/PageTabs";
 import { StateView } from "@/components/ui/StateView";
 import { requireUser } from "@/lib/auth/session";
-import { cn } from "@/lib/cn";
 import { oceanLink, oceanMeta, oceanSeasonal, oceanSeries, oceanTrends } from "@/lib/oseanografi/data";
 import { MONTH_LONG, fmtP, fmtSignedNum, fmtVar, monthLabel } from "@/lib/oseanografi/format";
 import { WPP_NAMES } from "@/lib/regions";
 
 export const metadata: Metadata = { title: "Oseanografi" };
 
-type Tab = "peta" | "musiman" | "tren" | "kapal" | "belajar";
+/**
+ * Empat tab (DESIGN.md §13.1), selaras dengan VIIRS: "Musiman" dan "Tren" digabung jadi "Pola waktu"; uji tren di "Untuk peneliti".
+ * Tautan lama `?tab=musiman|tren` tetap bekerja.
+ */
+type Tab = "peta" | "waktu" | "kapal" | "belajar";
 const TABS: Array<[Tab, string]> = [
   ["peta", "Peta bulanan"],
-  ["musiman", "Musiman per WPP"],
-  ["tren", "Tren"],
+  ["waktu", "Pola waktu"],
   ["kapal", "Laut & kapal"],
   ["belajar", "Belajar"],
 ];
-const isTab = (v: unknown): v is Tab => typeof v === "string" && TABS.some(([k]) => k === v);
+const toTab = (v: unknown): Tab => (v === "musiman" || v === "tren" ? "waktu" : TABS.some(([k]) => k === v) ? (v as Tab) : "peta");
 
 export default function OseanografiPage({ searchParams }: PageProps<"/oseanografi">) {
   return (
     <PageContainer>
       <PageHeader
         title="Oseanografi"
-        description="Kondisi laut Indonesia dari Copernicus Marine: suhu, salinitas, arus, klorofil, nutrien, gelombang, dan angin — per bulan, per WPP, dan kaitannya dengan aktivitas kapal."
+        description="Kondisi laut Indonesia (suhu, arus, klorofil, dan lainnya) per bulan dan per WPP, serta kaitannya dengan kapal malam."
         info="Data berasal dari produk reanalisis model dan observasi satelit Copernicus Marine Service, diringkas menjadi rata-rata bulanan per WPP dan peta grid 0,25°."
       />
       <Suspense fallback={<StateView state="loading" title="Memuat data oseanografi…" />}>
@@ -45,7 +50,7 @@ export default function OseanografiPage({ searchParams }: PageProps<"/oseanograf
 async function Ocean({ searchParams }: { searchParams: PageProps<"/oseanografi">["searchParams"] }) {
   await requireUser();
   const sp = await searchParams;
-  const tab: Tab = isTab(sp.tab) ? sp.tab : "peta";
+  const tab = toTab(sp.tab);
   const vars = oceanMeta.variables;
   const initialVar = vars.find((v) => v.key === sp.var)?.key ?? vars.find((v) => v.key === "sst")?.key ?? vars[0]?.key;
   if (!initialVar) return <StateView state="unknown" title="Data oseanografi belum dibangun" />;
@@ -58,9 +63,22 @@ async function Ocean({ searchParams }: { searchParams: PageProps<"/oseanografi">
     .filter((x): x is string => !!x)
     .sort()
     .pop();
+  const tabs = TABS.map(([key, label]) => ({ key, label, href: `/oseanografi?${new URLSearchParams({ tab: key, ...(typeof sp.var === "string" ? { var: sp.var } : {}) })}` }));
 
   return (
     <>
+      <PageTabs label="Bagian oseanografi" tabs={tabs} activeHref={tabs.find((t) => t.key === tab)?.href} />
+
+      <DataNotes
+        notes={[
+          {
+            tone: "info",
+            title: "Data bulanan, tidak mengikuti filter wilayah & periode.",
+            body: `Diringkas dari model reanalisis dan satelit Copernicus Marine menjadi rata-rata bulanan per WPP dan peta grid 0,25°. Bulan Jan–Des = rata-rata ${oceanMeta.climatology.join("–")}.`,
+          },
+        ]}
+      />
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Suhu permukaan rata-rata"
@@ -70,9 +88,10 @@ async function Ocean({ searchParams }: { searchParams: PageProps<"/oseanografi">
         />
         <MetricCard
           label="Tren suhu permukaan"
+          info={sstTrend ? `Sen's slope dari rata-rata tahunan; uji Mann-Kendall p = ${fmtP(sstTrend.total.p)}. Rincian di Pola waktu › Untuk peneliti.` : undefined}
           value={sstTrend?.total?.senPerDecade != null ? fmtSignedNum(sstTrend.total.senPerDecade, 2) : null}
           unit="°C per dekade"
-          period={sstTrend ? `${sstTrend.years[0]}–${sstTrend.years[sstTrend.years.length - 1]} · p ${fmtP(sstTrend.total.p)}` : ""}
+          period={sstTrend ? `${sstTrend.years[0]}–${sstTrend.years[sstTrend.years.length - 1]}` : ""}
         />
         <MetricCard
           label="Klorofil puncak"
@@ -82,20 +101,6 @@ async function Ocean({ searchParams }: { searchParams: PageProps<"/oseanografi">
         />
         <MetricCard label="Data terbaru" value={latest ? monthLabel(latest) : null} unit={`${vars.length} variabel`} period="Copernicus Marine" />
       </div>
-
-      <nav aria-label="Bagian oseanografi" className="glass inline-flex w-fit max-w-full flex-wrap gap-1 rounded-button p-1">
-        {TABS.map(([key, label]) => (
-          <Link
-            key={key}
-            href={`/oseanografi?tab=${key}`}
-            aria-current={key === tab ? "page" : undefined}
-            scroll={false}
-            className={cn("inline-flex h-9 items-center rounded-input px-4", key === tab ? "bg-primary font-semibold text-inverse" : "text-ink hover:bg-surface-subtle")}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
 
       {tab === "peta" ? (
         <Card>
@@ -108,22 +113,23 @@ async function Ocean({ searchParams }: { searchParams: PageProps<"/oseanografi">
         </Card>
       ) : null}
 
-      {tab === "musiman" ? (
-        <Card>
-          <CardHeader title="Pola musiman per WPP" description="Rata-rata tiap bulan kalender untuk setiap WPP; titik menandai bulan puncak." />
-          <SeasonalSection variables={vars} seasonal={oceanSeasonal} areas={areas} />
-        </Card>
-      ) : null}
-
-      {tab === "tren" ? (
-        <Card>
-          <CardHeader
-            title="Deret waktu & tren"
-            description="Nilai bulanan sejak 2012 per wilayah, dan uji tren jangka panjang pada rata-rata tahunan."
-            info="Suhu permukaan diuji sejak 1993 dan klorofil sejak 1998 (seluruh rentang data); variabel lain sejak 2012. Gelombang dan angin tidak memiliki deret tahunan di sini."
-          />
-          <TrendSection variables={vars} series={oceanSeries} trends={oceanTrends} areas={areas} />
-        </Card>
+      {tab === "waktu" ? (
+        <>
+          <Card>
+            <CardHeader title="Pola musiman per WPP" description="Rata-rata tiap bulan kalender untuk setiap WPP; titik menandai bulan puncak." />
+            <SeasonalSection variables={vars} seasonal={oceanSeasonal} areas={areas} />
+          </Card>
+          <ForResearchers summary="Deret bulanan sejak 2012 per wilayah dan uji tren jangka panjang (Mann-Kendall, Sen's slope) pada rata-rata tahunan.">
+            <Card>
+              <CardHeader
+                title="Deret waktu & tren"
+                description="Nilai bulanan sejak 2012 per wilayah, dan uji tren jangka panjang pada rata-rata tahunan."
+                info="Suhu permukaan diuji sejak 1993 dan klorofil sejak 1998 (seluruh rentang data); variabel lain sejak 2012. Gelombang dan angin tidak memiliki deret tahunan di sini."
+              />
+              <TrendSection variables={vars} series={oceanSeries} trends={oceanTrends} areas={areas} />
+            </Card>
+          </ForResearchers>
+        </>
       ) : null}
 
       {tab === "kapal" ? (
@@ -144,19 +150,10 @@ async function Ocean({ searchParams }: { searchParams: PageProps<"/oseanografi">
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader title="Sumber data" description="Semua dataset dari Copernicus Marine Service, diringkas offline untuk halaman ini." />
-        <p className="text-ink">
-          {vars.length} variabel dari model reanalisis dan observasi satelit. Daftar dataset, periode, dan cara datanya diringkas ada di{" "}
-          <Link href="/dokumentasi/oseanografi" className="font-medium text-primary underline underline-offset-2">
-            Dokumentasi · Data oseanografi
-          </Link>
-          .
-        </p>
-        <p className="mt-3 text-caption text-ink-muted">
-          Generated using E.U. Copernicus Marine Service Information. Ringkasan dibuat {oceanMeta.generatedAt.slice(0, 10)}.
-        </p>
-      </Card>
+      <PageSources guideHref="/dokumentasi/oseanografi">
+        {vars.length} variabel dari Copernicus Marine Service (model reanalisis dan observasi satelit), diringkas offline. Generated using E.U.
+        Copernicus Marine Service Information. Ringkasan dibuat {oceanMeta.generatedAt.slice(0, 10)}.
+      </PageSources>
     </>
   );
 }

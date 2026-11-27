@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ReportLoader } from "@/components/analysis/ReportLoader";
+import { Banner } from "@/components/ui/Banner";
 import { MapExplorer, type LayerStatus } from "@/components/map/MapExplorer";
 import { StateView } from "@/components/ui/StateView";
 import type { CellsResult } from "@/lib/analysis/aggregate";
 import { loadPart } from "@/lib/analysis/overview";
-import { addDays, defaultFilter, parseFilter, todayUtc } from "@/lib/analysis/period";
+import { parseFilter } from "@/lib/analysis/period";
 import { can } from "@/lib/auth/roles";
 import { requireUser } from "@/lib/auth/session";
 import { isMapLayerKey, MAP_LAYER_KEYS, type MapLayerKey } from "@/lib/map/layers";
@@ -41,10 +42,9 @@ async function MapContent({ searchParams }: { searchParams: PageProps<"/map">["s
       </StateView>
     );
   }
-  const { filter } = parseFilter(sp, regions.map((r) => r.id));
+  const { filter, error } = parseFilter(sp, regions.map((r) => r.id));
   const region = regions.find((r) => r.id === filter.regionId)!;
   const activeLayer: MapLayerKey = isMapLayerKey(sp.layer) ? sp.layer : "fishingEffort";
-  const defaults = defaultFilter(regions[0].id);
 
   const parts = Object.fromEntries(
     MAP_LAYER_KEYS.map((key) => [
@@ -74,13 +74,16 @@ async function MapContent({ searchParams }: { searchParams: PageProps<"/map">["s
       key={`${region.id}:${filter.from}:${filter.to}`}
       region={{ id: region.id, name: region.name, bbox: region.bbox, source: region.source }}
       filter={{ regionId: filter.regionId, from: filter.from, to: filter.to, days: filter.days }}
-      regions={regions.map((r) => ({ id: r.id, name: r.name }))}
-      defaults={{ regionId: defaults.regionId, from: defaults.from, to: defaults.to }}
-      maxDate={addDays(todayUtc(), -1)}
       layers={layers}
       activeLayer={activeLayer}
       initialCell={parseCell(sp.cell)}
-      statusSlot={<ReportLoader pending={pending} failed={failed} total={1} />}
+      statusSlot={
+        <>
+          {/* Tautan dengan tanggal salah tidak boleh diam-diam jatuh ke periode bawaan. */}
+          {error ? <Banner tone="error" title={error} /> : null}
+          <ReportLoader pending={pending} failed={failed} total={1} />
+        </>
+      }
       canCreateFinding={can(user.role, "finding:create")}
     />
   );
