@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { connection, NextResponse, type NextRequest } from "next/server";
 import { publicOrigin } from "@/lib/api/public-url";
 import { recordAudit } from "@/lib/audit";
 import {
@@ -14,6 +14,8 @@ import { AuthError, createSession, findOrCreateOAuthUser } from "@/lib/auth/serv
 import { safeNextPath, SESSION_COOKIE } from "@/lib/auth/session";
 
 export async function GET(request: NextRequest) {
+  // Jalankan per request: tanpa ini Next.js menyimpan jawaban saat build (ketika env Google belum ada).
+  await connection();
   const searchParams = request.nextUrl.searchParams;
   const errorParam = searchParams.get("error");
   const code = searchParams.get("code");

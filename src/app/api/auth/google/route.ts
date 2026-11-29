@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { connection, NextResponse, type NextRequest } from "next/server";
 import { publicOrigin } from "@/lib/api/public-url";
 import {
   buildGoogleAuthUrl,
@@ -14,6 +14,8 @@ import {
 import { safeNextPath } from "@/lib/auth/session";
 
 export async function GET(request: NextRequest) {
+  // Jalankan per request: tanpa ini Next.js menyimpan jawaban saat build (ketika env Google belum ada).
+  await connection();
   if (!isGoogleAuthEnabled()) {
     const loginUrl = new URL("/login", publicOrigin(request));
     loginUrl.searchParams.set("error", "google_not_configured");
