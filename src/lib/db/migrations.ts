@@ -466,24 +466,6 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX invites_email_idx ON invites(email);
     `,
   },
-  {
-    version: 13,
-    name: "oauth_accounts",
-    sql: `
-      -- Akun OAuth pihak ketiga (mis. Google) terhubung ke akun pengguna.
-      CREATE TABLE oauth_accounts (
-        id               TEXT PRIMARY KEY,
-        user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        provider         TEXT NOT NULL,
-        provider_user_id TEXT NOT NULL,
-        email            TEXT NOT NULL,
-        created_at       TEXT NOT NULL,
-        UNIQUE (provider, provider_user_id)
-      );
-      CREATE INDEX oauth_accounts_user_idx ON oauth_accounts(user_id);
-      CREATE INDEX oauth_accounts_email_idx ON oauth_accounts(email);
-    `,
-  },
 ];
 
 

@@ -40,37 +40,3 @@ describe("migrasi 12: peran Pengguna & Admin", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
   });
 });
-
-describe("migrasi 13: oauth_accounts", () => {
-  it("membuat tabel oauth_accounts dengan foreign key ke users cascade", () => {
-    const db = databaseAt(12);
-    const t = "2026-10-01T00:00:00Z";
-    db.prepare("INSERT INTO users VALUES (?, ?, ?, ?, 'hash', 'active', ?, ?)").run(
-      "u1",
-      "oauth@uji.local",
-      "OAuth User",
-      "user",
-      t,
-      t,
-    );
-
-    expect(migrate(db)).toContain(13);
-
-    db.prepare("INSERT INTO oauth_accounts VALUES (?, ?, ?, ?, ?, ?)").run(
-      "oa1",
-      "u1",
-      "google",
-      "sub-123",
-      "oauth@uji.local",
-      t,
-    );
-
-    expect(db.prepare("SELECT COUNT(*) AS n FROM oauth_accounts").get()).toEqual({ n: 1 });
-    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-
-    // Cascade delete saat user dihapus
-    db.prepare("DELETE FROM users WHERE id = 'u1'").run();
-    expect(db.prepare("SELECT COUNT(*) AS n FROM oauth_accounts").get()).toEqual({ n: 0 });
-  });
-});
-

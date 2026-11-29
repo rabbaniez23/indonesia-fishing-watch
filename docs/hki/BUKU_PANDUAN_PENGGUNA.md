@@ -82,24 +82,24 @@ Platform IFW dirancang menggunakan teknologi antarmuka web modern responsif:
 - **Peramban Web (*Browser*):** Google Chrome (v110+), Mozilla Firefox (v110+), Microsoft Edge (v110+), atau Apple Safari (v16+). Akselerasi perangkat keras (*Hardware Acceleration*) dianjurkan aktif untuk kelancaran rendering peta WebGL.
 - **Koneksi Internet:** Minimal kecepatan 5 Mbps untuk pemuatan ubin peta dan respons kueri antrean worker.
 
-### 2.2 Prosedur Registrasi & Masuk Sistem (Login)
-Untuk memudahkan kolaborasi riset, IFW menyediakan mekanisme **Registrasi Mandiri (*Self-Registration*)** bagi akademisi, peneliti, dan pengawas perikanan untuk membuat akun Pengguna (*User*), sementara akses Administrator (*Admin*) dikelola secara terpusat oleh tim pengelola UPI:
+### 2.2 Prosedur Masuk Sistem (Login)
+IFW tidak menyediakan pendaftaran mandiri. Akun Pengguna maupun Administrator dibuat oleh Admin melalui **tautan undangan** (menu Kelola → Akun & sistem).
 
 ```
 ┌─────────────────────────┐       ┌────────────────────────┐       ┌─────────────────────────┐
-│ Registrasi Mandiri      │ ───►  │ Masuk ke Sistem (Login)│ ───►  │ Dasbor Pantau & Analitik│
-│ (/register - Akun User) │       │ (Email & Kata Sandi)   │       │ (/map, /analysis, dll)  │
+│ Undangan dari Admin     │ ───►  │ Masuk ke Sistem (Login)│ ───►  │ Dasbor Pantau & Analitik│
+│ (/invite/… - buat sandi)│       │ (Email & Kata Sandi)   │       │ (/map, /analysis, dll)  │
 └─────────────────────────┘       └────────────────────────┘       └─────────────────────────┘
 ```
 
 1. **Akses Publik Tamu:** Pengunjung tanpa login dapat membaca Beranda dan modul Dokumentasi metodologi.
-2. **Pendaftaran Akun Baru:** Klik tombol **Daftar** pada bilah atas, masukkan nama, alamat email valid, serta kata sandi aman (minimal 12 karakter).
-3. **Masuk ke Sistem:** Masukkan email terdaftar dan kata sandi pada halaman `/login`. Sesi aman (*secure httpOnly session*) akan diterbitkan dan berlaku selama 7 hari.
-4. **Akses Tingkat Administrator:** Peran Admin diberikan melalui konfigurasi pengelola sistem untuk akun yang berwenang mengelola modul CMS dan data riset.
+2. **Menerima Undangan:** Buka tautan undangan dari Admin, lalu buat kata sandi aman (minimal 12 karakter).
+3. **Masuk ke Sistem:** Masukkan email dan kata sandi pada halaman `/login`. Sesi aman (*secure httpOnly session*) akan diterbitkan dan berlaku selama 7 hari.
+4. **Akses Tingkat Administrator:** Peran Admin diberikan oleh Admin lain lewat menu Kelola → Akun & sistem.
 
 ### 2.3 Kebijakan Keamanan dan Penguncian Akun
 - **Kekuatan Sandi:** Kata sandi wajib memiliki panjang minimal 12 karakter untuk meminimalisir risiko peretasan.
-- **Proteksi Brute-Force:** Akun akan **terkunci otomatis selama 15 menit** apabila terjadi kegagalan pengisian kata sandi sebanyak 5 kali berturut-turut.
+- **Proteksi Brute-Force:** Akun akan **terkunci otomatis selama 5 menit** apabila terjadi 10 kali kegagalan pengisian kata sandi dalam 5 menit.
 
 ---
 

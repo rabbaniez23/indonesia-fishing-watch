@@ -115,7 +115,7 @@ export function ChangePasswordForm() {
             required
             minLength={MIN_PASSWORD_LENGTH}
             autoComplete="new-password"
-            placeholder="Minimal 8 karakter"
+            placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`}
             style={{ backgroundColor: "#080808" }}
             className="h-11 w-full rounded-sm border border-border-control !bg-[#080808] px-3.5 pr-10 text-sm font-light text-ink placeholder:text-ink-muted transition-all focus:border-white focus:outline-none"
           />

@@ -10,7 +10,6 @@ import {
   AuthError,
   changeUserPassword,
   createSession,
-  createUser,
   LOCKOUT_WINDOW_MS,
   revokeSession,
   updateProfileName,
@@ -24,34 +23,6 @@ export type ProfileFormState = { error?: string | null; success?: string | null 
 function field(formData: FormData, name: string, max = 512): string {
   const value = formData.get(name);
   return typeof value === "string" ? value.slice(0, max) : "";
-}
-
-export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const firstName = field(formData, "firstName", 60).trim();
-  const lastName = field(formData, "lastName", 60).trim();
-  const fullName = [firstName, lastName].filter(Boolean).join(" ");
-  const name = fullName || field(formData, "name", 120).trim();
-  const email = field(formData, "email", 254);
-  const password = field(formData, "password", 256);
-  const next = safeNextPath(formData.get("next"));
-
-  try {
-    const user = await createUser({
-      name: name || "Pengguna Baru",
-      email,
-      password,
-      role: "user",
-    });
-    const session = createSession(user.id);
-    await setSessionCookie(session.token, session.expiresAt);
-    recordAudit({ actorId: user.id, action: "session.login", entityType: "user", entityId: user.id });
-  } catch (error) {
-    if (error instanceof AuthError) {
-      return { error: error.message };
-    }
-    return { error: "Terjadi kesalahan saat pendaftaran. Silakan periksa data Anda." };
-  }
-  redirect(next);
 }
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {

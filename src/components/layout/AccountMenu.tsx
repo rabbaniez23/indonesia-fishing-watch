@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { LogIn, LogOut, User, UserPlus } from "lucide-react";
+import { LogIn, LogOut, User } from "lucide-react";
 import { logoutAction } from "@/lib/auth/actions";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import type { SafeUser } from "@/lib/auth/service";
 
-/** Identitas pengguna aktif + tombol keluar di topbar, atau tombol Masuk & Daftar jika tamu. */
+/** Identitas pengguna aktif + tombol keluar di topbar, atau tombol Masuk jika tamu (akun dibuat lewat undangan). */
 export function AccountMenu({ user }: { user: SafeUser | null }) {
   if (!user) {
     return (
@@ -16,14 +16,6 @@ export function AccountMenu({ user }: { user: SafeUser | null }) {
         >
           <LogIn className="size-3.5 text-ink-muted" aria-hidden />
           <span>Masuk</span>
-        </Link>
-        <Link
-          href="/register"
-          title="Daftar akun baru"
-          className="inline-flex h-9 items-center gap-1.5 bg-primary px-3 text-caption font-semibold tracking-wide text-inverse transition-colors hover:bg-primary-hover"
-        >
-          <UserPlus className="size-3.5" aria-hidden />
-          <span className="hidden sm:inline">Daftar</span>
         </Link>
       </div>
     );
