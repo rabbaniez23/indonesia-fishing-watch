@@ -6,7 +6,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StateView } from "@/components/ui/StateView";
 import { ROLE_LABELS } from "@/lib/auth/roles";
-import { getUserProfile } from "@/lib/auth/service";
+import { getUserProfile, hasUsablePassword } from "@/lib/auth/service";
 import { requireUser } from "@/lib/auth/session";
 import { formatDateUTC } from "@/lib/format";
 import { ProfileNameForm, ChangePasswordForm } from "@/components/profile/ProfileForms";
@@ -33,6 +33,7 @@ export default function ProfilePage() {
 async function ProfileContent() {
   const user = await requireUser();
   const profile = getUserProfile(user.id);
+  const hasPassword = hasUsablePassword(user.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -99,9 +100,13 @@ async function ProfileContent() {
         <Card>
           <CardHeader
             title="Keamanan Kata Sandi"
-            description="Perbarui kata sandi secara berkala untuk menjaga keamanan akses workspace Anda."
+            description={
+              hasPassword
+                ? "Perbarui kata sandi secara berkala untuk menjaga keamanan akses workspace Anda."
+                : "Akun ini masuk lewat Google. Buat kata sandi bila ingin bisa masuk juga dengan email dan kata sandi."
+            }
           />
-          <ChangePasswordForm />
+          <ChangePasswordForm hasPassword={hasPassword} />
         </Card>
       </div>
     </div>

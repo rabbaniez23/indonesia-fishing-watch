@@ -39,7 +39,7 @@ export function LandingNavbar({ user }: { user: SafeUser | null }) {
           <UpiMark size={50} showName={false} />
         </div>
 
-        <nav aria-label="Navigasi landing" className="hidden items-center gap-5 md:flex lg:gap-7">
+        <nav aria-label="Navigasi landing" className="hidden items-center gap-6 lg:flex xl:gap-7">
           {NAV_LINKS.map((link) => (
             <a key={link.href} href={link.href} className={`text-white/85 transition-colors hover:text-white ${FOCUS} ${LABEL}`}>
               {link.label}
@@ -51,7 +51,7 @@ export function LandingNavbar({ user }: { user: SafeUser | null }) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className={`p-2 text-white md:hidden ${FOCUS}`}
+          className={`p-2 text-white lg:hidden ${FOCUS}`}
           aria-label={open ? "Tutup menu" : "Buka menu"}
           aria-expanded={open}
         >
@@ -60,7 +60,7 @@ export function LandingNavbar({ user }: { user: SafeUser | null }) {
       </div>
 
       {open && (
-        <nav aria-label="Navigasi landing" className={`${WRAP} flex flex-col gap-1 pb-6 md:hidden`}>
+        <nav aria-label="Navigasi landing" className={`${WRAP} flex flex-col gap-1 pb-6 lg:hidden`}>
           {NAV_LINKS.map((link) => (
             <a key={link.href} href={link.href} onClick={() => setOpen(false)} className={`py-2.5 text-white ${FOCUS} ${LABEL}`}>
               {link.label}

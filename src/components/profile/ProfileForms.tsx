@@ -66,7 +66,8 @@ export function ProfileNameForm({ user }: { user: SafeUser }) {
   );
 }
 
-export function ChangePasswordForm() {
+/** `hasPassword` false untuk akun Google yang belum punya kata sandi: kolom kata sandi lama disembunyikan. */
+export function ChangePasswordForm({ hasPassword = true }: { hasPassword?: boolean }) {
   const [state, formAction, pending] = useActionState(changePasswordAction, initialFormState);
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -77,31 +78,33 @@ export function ChangePasswordForm() {
       {state.error ? <Banner tone="error" title={state.error} /> : null}
       {state.success ? <Banner tone="success" title={state.success} /> : null}
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="current-password" className="text-xs font-bold tracking-[0.14em] uppercase text-ink-muted">
-          Kata Sandi Saat Ini
-        </label>
-        <div className="relative">
-          <input
-            id="current-password"
-            name="currentPassword"
-            type={showCurrent ? "text" : "password"}
-            required
-            autoComplete="current-password"
-            placeholder="Masukkan kata sandi saat ini"
-            style={{ backgroundColor: "#080808" }}
-            className="h-11 w-full rounded-sm border border-border-control !bg-[#080808] px-3.5 pr-10 text-sm font-light text-ink placeholder:text-ink-muted transition-all focus:border-white focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => setShowCurrent((v) => !v)}
-            aria-label={showCurrent ? "Sembunyikan password" : "Lihat password"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink transition-colors"
-          >
-            {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-          </button>
+      {hasPassword && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="current-password" className="text-xs font-bold tracking-[0.14em] uppercase text-ink-muted">
+            Kata Sandi Saat Ini
+          </label>
+          <div className="relative">
+            <input
+              id="current-password"
+              name="currentPassword"
+              type={showCurrent ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              placeholder="Masukkan kata sandi saat ini"
+              style={{ backgroundColor: "#080808" }}
+              className="h-11 w-full rounded-sm border border-border-control !bg-[#080808] px-3.5 pr-10 text-sm font-light text-ink placeholder:text-ink-muted transition-all focus:border-white focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowCurrent((v) => !v)}
+              aria-label={showCurrent ? "Sembunyikan password" : "Lihat password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink transition-colors"
+            >
+              {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="new-password" className="text-xs font-bold tracking-[0.14em] uppercase text-ink-muted">
@@ -168,7 +171,7 @@ export function ChangePasswordForm() {
           loadingLabel="Memperbarui…"
           icon={<KeyRound className="size-4" />}
         >
-          Perbarui Kata Sandi
+          {hasPassword ? "Perbarui Kata Sandi" : "Buat Kata Sandi"}
         </Button>
       </div>
     </form>

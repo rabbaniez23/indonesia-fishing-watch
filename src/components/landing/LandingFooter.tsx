@@ -30,7 +30,12 @@ export function LandingFooter() {
             </li>
           ))}
         </ul>
-        <p className="max-w-[60ch] text-sm font-light text-white/70">© 2026 Indonesia Fishing Watch. Data maritim untuk kebutuhan riset.</p>
+        <p className="max-w-[60ch] text-sm font-light text-white/70">
+          © 2026 Indonesia Fishing Watch. Data maritim untuk kebutuhan riset.{" "}
+          <a href="/privasi" className={`underline underline-offset-4 hover:text-white ${FOCUS}`}>
+            Kebijakan Privasi
+          </a>
+        </p>
       </Reveal>
       <Reveal>
         <Image src="/landing/ombak-v1.webp" alt="" width={1500} height={900} unoptimized className="relative block h-auto w-full max-lg:mt-4" />

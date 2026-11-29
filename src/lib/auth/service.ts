@@ -24,11 +24,11 @@ export type SafeUser = {
   role: Role;
 };
 
-type UserRow = SafeUser & { password_hash: string; status: "active" | "disabled" };
+type UserRow = SafeUser & { password_hash: string; status: "active" | "disabled"; email_verified: number };
 
 export class AuthError extends Error {
   constructor(
-    public readonly code: "EMAIL_TAKEN" | "INVALID_INPUT" | "INVITE_INVALID",
+    public readonly code: "EMAIL_TAKEN" | "INVALID_INPUT" | "INVITE_INVALID" | "ACCOUNT_DISABLED",
     message: string,
   ) {
     super(message);
@@ -73,25 +73,143 @@ function validateNewUser(input: NewUser): void {
   if (passwordError) throw new AuthError("INVALID_INPUT", passwordError);
 }
 
-function insertUser(user: SafeUser, passwordHash: string, actorId: string | null): void {
+function insertUser(user: SafeUser, passwordHash: string, actorId: string | null, emailVerified = true): void {
   if (findUserRowByEmail(user.email)) throw new AuthError("EMAIL_TAKEN", "Email sudah terdaftar.");
   const now = nowIso();
   getDb()
     .prepare(
-      `INSERT INTO users (id, email, name, role, password_hash, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
+      `INSERT INTO users (id, email, name, role, password_hash, status, email_verified, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
     )
-    .run(user.id, user.email, user.name, user.role, passwordHash, now, now);
+    .run(user.id, user.email, user.name, user.role, passwordHash, emailVerified ? 1 : 0, now, now);
   recordAudit({ actorId, action: "user.create", entityType: "user", entityId: user.id, changes: { role: user.role } });
 }
 
-/** Buat pengguna aktif. Dipakai oleh seed admin. */
-export async function createUser(input: NewUser, actorId: string | null = null): Promise<SafeUser> {
+/**
+ * Buat pengguna aktif (seed admin dan daftar mandiri). Daftar mandiri memakai `emailVerified: false`, karena siapa pun
+ * bisa mengetik email orang lain; status itu dipakai saat akun Google dengan email yang sama masuk.
+ */
+export async function createUser(
+  input: NewUser,
+  actorId: string | null = null,
+  { emailVerified = true }: { emailVerified?: boolean } = {},
+): Promise<SafeUser> {
   validateNewUser(input);
   const user: SafeUser = { id: newId(), email: normalizeEmail(input.email), name: input.name.trim(), role: input.role };
   if (findUserRowByEmail(user.email)) throw new AuthError("EMAIL_TAKEN", "Email sudah terdaftar.");
   const passwordHash = await hashPassword(input.password);
-  insertUser(user, passwordHash, actorId);
+  insertUser(user, passwordHash, actorId, emailVerified);
+  return user;
+}
+
+/** Hash pengganti untuk akun tanpa kata sandi (mis. dibuat lewat Google); tidak akan pernah cocok saat login. */
+function unusablePasswordHash(provider: string): string {
+  return `oauth$${provider}$${generateToken()}`;
+}
+
+/** True bila akun punya kata sandi yang bisa dipakai login (bukan akun khusus Google). */
+export function hasUsablePassword(userId: string): boolean {
+  const row = getDb().prepare("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string } | undefined;
+  return Boolean(row?.password_hash.startsWith("scrypt$"));
+}
+
+export type OAuthProvider = "google";
+
+/**
+ * Mencari pengguna yang terhubung dengan akun OAuth, atau menghubungkannya jika email sudah ada,
+ * atau membuat pengguna baru jika belum ada.
+ */
+export function findOrCreateOAuthUser(input: {
+  provider: OAuthProvider;
+  providerUserId: string;
+  email: string;
+  name: string;
+}): SafeUser {
+  const db = getDb();
+  const normalizedEmail = normalizeEmail(input.email);
+  const now = nowIso();
+
+  // 1. Cek apakah akun OAuth ini sudah terdaftar
+  const oauthRow = db
+    .prepare(
+      `SELECT u.* FROM oauth_accounts oa
+       JOIN users u ON u.id = oa.user_id
+       WHERE oa.provider = ? AND oa.provider_user_id = ?`,
+    )
+    .get(input.provider, input.providerUserId) as UserRow | undefined;
+
+  if (oauthRow) {
+    if (oauthRow.status !== "active") {
+      throw new AuthError("ACCOUNT_DISABLED", "Akun ini dinonaktifkan.");
+    }
+    return toSafeUser(oauthRow);
+  }
+
+  // 2. Cek apakah email sudah terdaftar di users (misal mendaftar via email/password sebelumnya)
+  const existingUser = findUserRowByEmail(normalizedEmail);
+  if (existingUser) {
+    if (existingUser.status !== "active") {
+      throw new AuthError("ACCOUNT_DISABLED", "Akun ini dinonaktifkan.");
+    }
+    // Google baru saja membuktikan pemilik email ini. Bila akun dibuat lewat daftar mandiri (email belum terbukti),
+    // kata sandi dan sesinya bisa saja milik orang lain yang mendaftar duluan memakai email ini, jadi keduanya dicabut.
+    const unverified = existingUser.email_verified === 0;
+    transaction(db, () => {
+      if (unverified) {
+        db.prepare("UPDATE users SET password_hash = ?, email_verified = 1, updated_at = ? WHERE id = ?").run(
+          unusablePasswordHash(input.provider),
+          now,
+          existingUser.id,
+        );
+        revokeUserSessions(existingUser.id);
+      }
+      db.prepare(
+        `INSERT INTO oauth_accounts (id, user_id, provider, provider_user_id, email, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(newId(), existingUser.id, input.provider, input.providerUserId, normalizedEmail, now);
+
+      recordAudit({
+        actorId: existingUser.id,
+        action: "user.link_oauth",
+        entityType: "user",
+        entityId: existingUser.id,
+        changes: { provider: input.provider, ...(unverified ? { passwordReset: true } : {}) },
+      });
+    });
+
+    return toSafeUser(existingUser);
+  }
+
+  // 3. Pengguna baru mendaftar via Google
+  const safeName = input.name.trim() || normalizedEmail.split("@")[0] || "Pengguna";
+  const user: SafeUser = {
+    id: newId(),
+    email: normalizedEmail,
+    name: safeName.slice(0, 120),
+    role: "user",
+  };
+  const unusableHash = unusablePasswordHash(input.provider);
+
+  transaction(db, () => {
+    db.prepare(
+      `INSERT INTO users (id, email, name, role, password_hash, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
+    ).run(user.id, user.email, user.name, user.role, unusableHash, now, now);
+
+    db.prepare(
+      `INSERT INTO oauth_accounts (id, user_id, provider, provider_user_id, email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(newId(), user.id, input.provider, input.providerUserId, normalizedEmail, now);
+
+    recordAudit({
+      actorId: user.id,
+      action: "user.create",
+      entityType: "user",
+      entityId: user.id,
+      changes: { role: user.role, provider: input.provider },
+    });
+  });
+
   return user;
 }
 
@@ -378,12 +496,15 @@ export function updateProfileName(userId: string, name: string): SafeUser {
   return updated;
 }
 
+/**
+ * Ganti kata sandi. Akun khusus Google belum punya kata sandi, jadi boleh membuat yang pertama tanpa kata sandi lama
+ * (pengguna sudah terbukti lewat sesi Google).
+ */
 export async function changeUserPassword(userId: string, currentPass: string, newPass: string): Promise<void> {
   const row = getDb().prepare("SELECT * FROM users WHERE id = ?").get(userId) as UserRow | undefined;
   if (!row) throw new AuthError("INVALID_INPUT", "Pengguna tidak ditemukan.");
 
-  const matches = await verifyPassword(currentPass, row.password_hash);
-  if (!matches) {
+  if (hasUsablePassword(userId) && !(await verifyPassword(currentPass, row.password_hash))) {
     throw new AuthError("INVALID_INPUT", "Kata sandi saat ini tidak cocok.");
   }
 

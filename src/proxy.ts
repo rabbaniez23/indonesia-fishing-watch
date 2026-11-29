@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * halaman, Server Action, dan Route Handler (dokumentasi Next.js: Proxy).
  */
 const SESSION_COOKIE = "ifw_session";
-const PUBLIC_PREFIXES = ["/login", "/invite", "/dokumentasi"];
+const PUBLIC_PREFIXES = ["/login", "/register", "/invite", "/dokumentasi", "/privasi"];
 
 /** Landing page publik di "/" hanya tampil bila LANDING_PAGE=on di .env.local server; bawaan: nonaktif. */
 function landingEnabled(): boolean {

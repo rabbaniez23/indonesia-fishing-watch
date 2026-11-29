@@ -58,3 +58,6 @@ next-env.d.ts
 .design/
 .taste-skill/
 skills-lock.json
+
+# Paper riset: simpan di lokal saja, jangan masuk repo publik
+*.pdf

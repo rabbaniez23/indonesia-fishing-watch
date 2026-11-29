@@ -1,5 +1,5 @@
 /** Kebijakan kata sandi; aman diimpor dari client component (tanpa node:crypto). */
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 256;
 
 /** Mengembalikan pesan error berbahasa Indonesia, atau null bila valid. */

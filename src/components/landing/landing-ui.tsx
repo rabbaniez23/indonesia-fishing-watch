@@ -51,13 +51,33 @@ export function SectionPhoto({ src, opacity = "opacity-50" }: { src: string; opa
 }
 
 export function AccessLink({ user, compact = false }: { user: SafeUser | null; compact?: boolean }) {
+  if (user) {
+    return (
+      <Link
+        href="/overview"
+        className={`inline-flex items-center gap-2 border border-white/60 text-white transition-colors hover:bg-white hover:text-black ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
+      >
+        Buka platform
+        <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+      </Link>
+    );
+  }
+
   return (
-    <Link
-      href={user ? "/overview" : "/login"}
-      className={`inline-flex items-center gap-2 border border-white/60 text-white transition-colors hover:bg-white hover:text-black ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
-    >
-      {user ? "Buka platform" : "Masuk"}
-      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
-    </Link>
+    <div className={`flex items-center gap-2 sm:gap-3 ${compact ? "" : "flex-wrap"}`}>
+      <Link
+        href="/login"
+        className={`inline-flex items-center gap-2 border border-white/60 text-white transition-colors hover:bg-white hover:text-black ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
+      >
+        Masuk
+      </Link>
+      <Link
+        href="/register"
+        className={`inline-flex items-center gap-2 border border-[#44803F] bg-[#44803F] text-white transition-colors hover:bg-[#386c34] ${FOCUS} ${LABEL} ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
+      >
+        Daftar
+        <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+      </Link>
+    </div>
   );
 }

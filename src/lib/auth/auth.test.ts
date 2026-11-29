@@ -6,10 +6,13 @@ import {
   acceptInvite,
   authenticate,
   AuthError,
+  changeUserPassword,
   createInvite,
   createSession,
   createUser,
+  findOrCreateOAuthUser,
   findPendingInvite,
+  hasUsablePassword,
   isLockedOut,
   LOCKOUT_MAX_FAILURES,
   LOCKOUT_WINDOW_MS,
@@ -169,3 +172,133 @@ describe("undangan", () => {
     expect(dump).not.toContain(PASSWORD);
   });
 });
+
+describe("oauth google", () => {
+  it("membuat pengguna baru jika belum ada dan menyimpan relasi di oauth_accounts", () => {
+    const user = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-123",
+      email: "budi@gmail.com",
+      name: "Budi Santoso",
+    });
+
+    expect(user.email).toBe("budi@gmail.com");
+    expect(user.name).toBe("Budi Santoso");
+    expect(user.role).toBe("user");
+
+    const row = getDb()
+      .prepare("SELECT * FROM oauth_accounts WHERE provider = 'google' AND provider_user_id = ?")
+      .get("google-sub-123") as { user_id: string; email: string };
+    expect(row).toBeDefined();
+    expect(row.user_id).toBe(user.id);
+    expect(row.email).toBe("budi@gmail.com");
+  });
+
+  it("menghubungkan akun ke user yang sudah ada dengan email sama", async () => {
+    const localUser = await createUser({
+      email: "siti@gmail.com",
+      name: "Siti",
+      role: "user",
+      password: PASSWORD,
+    });
+
+    const oauthUser = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-456",
+      email: "siti@gmail.com",
+      name: "Siti Google",
+    });
+
+    expect(oauthUser.id).toBe(localUser.id);
+
+    const row = getDb()
+      .prepare("SELECT * FROM oauth_accounts WHERE provider = 'google' AND provider_user_id = ?")
+      .get("google-sub-456") as { user_id: string };
+    expect(row.user_id).toBe(localUser.id);
+  });
+
+  it("mengembalikan pengguna yang sudah terhubung pada login berikutnya", () => {
+    const first = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-789",
+      email: "andi@gmail.com",
+      name: "Andi",
+    });
+
+    const second = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-789",
+      email: "andi@gmail.com",
+      name: "Andi Update",
+    });
+
+    expect(second.id).toBe(first.id);
+  });
+
+  it("akun daftar mandiri: Google mencabut kata sandi dan sesi pendaftar (email belum terbukti)", async () => {
+    // Penyerang mendaftar duluan memakai email korban.
+    const squatter = await createUser(
+      { email: "korban@gmail.com", name: "Penyerang", role: "user", password: PASSWORD },
+      null,
+      { emailVerified: false },
+    );
+    const { token } = createSession(squatter.id);
+
+    const owner = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-korban",
+      email: "korban@gmail.com",
+      name: "Korban",
+    });
+
+    expect(owner.id).toBe(squatter.id);
+    expect(validateSession(token)).toBeNull();
+    expect((await authenticate("korban@gmail.com", PASSWORD)).ok).toBe(false);
+    expect(hasUsablePassword(owner.id)).toBe(false);
+    expect(getDb().prepare("SELECT email_verified FROM users WHERE id = ?").get(owner.id)).toEqual({ email_verified: 1 });
+  });
+
+  it("akun dari Admin/undangan: Google ditautkan tanpa mengubah kata sandi", async () => {
+    const admin = await createUser({ email: "admin@upi.edu", name: "Admin", role: "admin", password: PASSWORD });
+    const { token } = createSession(admin.id);
+    findOrCreateOAuthUser({ provider: "google", providerUserId: "google-sub-admin", email: "admin@upi.edu", name: "Admin" });
+    expect(validateSession(token)?.id).toBe(admin.id);
+    expect((await authenticate("admin@upi.edu", PASSWORD)).ok).toBe(true);
+  });
+
+  it("akun Google tanpa kata sandi boleh membuat kata sandi pertama tanpa kata sandi lama", async () => {
+    const user = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-baru",
+      email: "baru@gmail.com",
+      name: "Baru",
+    });
+    expect(hasUsablePassword(user.id)).toBe(false);
+    await changeUserPassword(user.id, "", "sandi-baru-123");
+    expect(hasUsablePassword(user.id)).toBe(true);
+    expect((await authenticate("baru@gmail.com", "sandi-baru-123")).ok).toBe(true);
+    // Setelah punya kata sandi, kata sandi lama wajib benar.
+    await expect(changeUserPassword(user.id, "", "sandi-lain-456")).rejects.toThrow(AuthError);
+  });
+
+  it("menolak akun disabled", () => {
+    const user = findOrCreateOAuthUser({
+      provider: "google",
+      providerUserId: "google-sub-disabled",
+      email: "nonaktif@gmail.com",
+      name: "Nonaktif",
+    });
+
+    getDb().prepare("UPDATE users SET status = 'disabled' WHERE id = ?").run(user.id);
+
+    expect(() =>
+      findOrCreateOAuthUser({
+        provider: "google",
+        providerUserId: "google-sub-disabled",
+        email: "nonaktif@gmail.com",
+        name: "Nonaktif",
+      }),
+    ).toThrow(AuthError);
+  });
+});
+
